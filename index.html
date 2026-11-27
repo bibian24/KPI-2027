@@ -1,0 +1,4049 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hệ Thống Quản Lý Kỹ Thuật & KPI V3.0 - Cloud Sync</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <!-- FontAwesome Icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS Excel Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- html2pdf Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Firebase SDK v8 -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ["Inter", "sans-serif"] },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      .shift-row-a {
+        background-color: #fff1f2 !important;
+      } /* Ca A - Hồng Nhạt */
+      .shift-row-b {
+        background-color: #fefbeb !important;
+      } /* Ca B - Vàng Nhạt */
+      .shift-row-c {
+        background-color: #f0fdf4 !important;
+      } /* Ca C - Xanh Lá Nhạt */
+      .shift-row-n {
+        background-color: #f5f3ff !important;
+      } /* Ca N - Tím Nhạt */
+
+      .shift-separator {
+        border-top: 3px solid #0f172a !important;
+      }
+
+      .tab-active {
+        border-bottom: 3px solid #2563eb;
+        color: #2563eb;
+        font-weight: 800;
+      }
+
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+      table textarea {
+        overflow-y: hidden;
+        resize: none;
+        min-height: 28px;
+      }
+      table {
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+      }
+      table td,
+      table th {
+        border-right: 1px solid #cbd5e1 !important;
+        border-bottom: 1px solid #cbd5e1 !important;
+      }
+      table th:first-child,
+      table td:first-child {
+        border-left: 1px solid #cbd5e1 !important;
+      }
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        #printable-form-area,
+        #printable-form-area * {
+          visibility: visible;
+        }
+        #printable-form-area {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased font-sans">
+    <!-- Toast Notification Container -->
+    <div
+      id="toast-container"
+      class="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none"
+    ></div>
+
+    <!-- Modal Confirm -->
+    <div
+      id="custom-confirm-modal"
+      class="hidden fixed inset-0 bg-black/60 z-[90] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl">
+        <div class="flex items-start gap-3">
+          <div class="bg-amber-100 text-amber-600 p-2.5 rounded-2xl">
+            <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+          </div>
+          <div>
+            <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Xác nhận</h3>
+            <p id="confirm-message" class="text-xs text-slate-500 mt-1"></p>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button
+            id="confirm-cancel-btn"
+            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-xl text-slate-600"
+          >
+            Hủy
+          </button>
+          <button
+            id="confirm-ok-btn"
+            class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-xs font-bold rounded-xl text-white"
+          >
+            Xác nhận
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Photo Gallery / Lightbox -->
+    <div
+      id="photo-gallery-modal"
+      class="hidden fixed inset-0 bg-black/80 z-[85] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="p-4 border-b flex justify-between items-center bg-slate-50">
+          <h3 id="gallery-modal-title" class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-images text-blue-600"></i> Thư viện hình ảnh minh chứng
+          </h3>
+          <button
+            onclick="closePhotoGallery()"
+            class="w-8 h-8 rounded-full bg-slate-200 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center font-bold"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="gallery-modal-grid" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 flex-grow"></div>
+        <div class="p-3 border-t bg-slate-50 flex justify-between items-center">
+          <span id="gallery-count-label" class="text-xs font-bold text-slate-500">0 ảnh</span>
+          <label id="gallery-upload-more-btn" class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5">
+            <i class="fa-solid fa-camera"></i> Thêm ảnh mới
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleGalleryAdditionalUpload(this.files)" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Add / Edit Member & Password -->
+    <div
+      id="member-modal"
+      class="hidden fixed inset-0 bg-black/60 z-[80] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 id="member-modal-title" class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+            <i class="fa-solid fa-user-shield text-blue-600"></i> Thêm / Cập Nhật Tài Khoản
+          </h3>
+          <button onclick="closeMemberModal()" class="text-slate-400 hover:text-slate-700">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form id="member-modal-form" class="space-y-3 text-xs">
+          <input type="hidden" id="mem-edit-id" />
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Họ và Tên đầy đủ *</label>
+            <input
+              type="text"
+              id="mem-fullname"
+              required
+              placeholder="VD: Nguyễn Văn An"
+              class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Tên đăng nhập (Username) *</label>
+            <input
+              type="text"
+              id="mem-username"
+              required
+              placeholder="VD: annv"
+              class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label id="mem-pass-label" class="block font-bold text-slate-500 uppercase mb-1">Mật khẩu *</label>
+            <div class="relative">
+              <input
+                type="text"
+                id="mem-password"
+                placeholder="Nhập mật khẩu cấp cho tài khoản..."
+                class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <p id="mem-pass-hint" class="text-[10px] text-slate-400 mt-1">
+              Mật khẩu sẽ được mã hóa bảo mật SHA-256 khi lưu lên Cloud.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-500 uppercase mb-1">Quyền hệ thống</label>
+              <select id="mem-role" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800">
+                <option value="Thành viên">User (Nhân viên)</option>
+                <option value="Admin">Admin (Quản trị / Đồng quản trị)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 uppercase mb-1">Chức danh / Nhóm KPI</label>
+              <select id="mem-title" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800">
+                <option value="Duty Engineer">Duty Engineer</option>
+                <option value="Senior Engineer">Senior Engineer</option>
+                <option value="Engineer">Engineer</option>
+                <option value="Carpenter">Carpenter</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t">
+            <button type="button" onclick="closeMemberModal()" class="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-600">
+              Hủy
+            </button>
+            <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow">
+              Lưu Tài Khoản
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Self Change Password -->
+    <div
+      id="self-password-modal"
+      class="hidden fixed inset-0 bg-black/60 z-[80] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+            <i class="fa-solid fa-key text-amber-500"></i> Đổi Mật Khẩu Cá Nhân
+          </h3>
+          <button onclick="document.getElementById('self-password-modal').classList.add('hidden')" class="text-slate-400">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <form id="self-password-form" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Mật khẩu hiện tại</label>
+            <input type="password" id="self-old-pass" required class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Mật khẩu mới</label>
+            <input type="password" id="self-new-pass" required minlength="3" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Xác nhận mật khẩu mới</label>
+            <input type="password" id="self-confirm-pass" required minlength="3" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" onclick="document.getElementById('self-password-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-100 rounded-xl font-bold">
+              Hủy
+            </button>
+            <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold">
+              Cập Nhật Mật Khẩu
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Reassign Backlog -->
+    <div
+      id="reassign-backlog-modal"
+      class="hidden fixed inset-0 bg-black/60 z-[80] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+            <i class="fa-solid fa-share-from-square text-indigo-600"></i> Phân Bổ Lại Công Việc Vào Ca
+          </h3>
+          <button onclick="document.getElementById('reassign-backlog-modal').classList.add('hidden')" class="text-slate-400">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <input type="hidden" id="reassign-backlog-id" />
+          <div class="p-3 bg-indigo-50 rounded-xl text-indigo-900 font-bold" id="reassign-backlog-preview"></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-500 uppercase mb-1">Ngày thực hiện</label>
+              <input type="date" id="reassign-date" class="w-full p-2 border rounded-xl bg-slate-50 font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 uppercase mb-1">Ca làm việc</label>
+              <select id="reassign-shift" class="w-full p-2 border rounded-xl bg-slate-50 font-bold">
+                <option value="Ca A">Ca A</option>
+                <option value="Ca B">Ca B</option>
+                <option value="Ca C">Ca C</option>
+                <option value="Ca N">Ca N</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Tuần phân công</label>
+            <select id="reassign-week" class="w-full p-2 border rounded-xl bg-slate-50 font-bold"></select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 uppercase mb-1">Chọn nhân viên thực hiện (Giữ Ctrl để chọn nhiều)</label>
+            <select id="reassign-members" multiple class="w-full p-2 border rounded-xl bg-slate-50 font-bold h-28"></select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button onclick="document.getElementById('reassign-backlog-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-100 rounded-xl font-bold">
+              Hủy
+            </button>
+            <button onclick="confirmReassignBacklog()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold">
+              Phân Việc & Chuyển Sang Weekly Plan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Fill / View Maintenance Form -->
+    <div
+      id="fill-form-modal"
+      class="hidden fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-2 sm:p-4"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="p-4 border-b bg-slate-50 flex justify-between items-center">
+          <h3 id="fill-form-modal-title" class="font-extrabold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+            <i class="fa-solid fa-file-signature text-indigo-600"></i> Phiếu Kiểm Tra & Bảo Trì Hệ Thống
+          </h3>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-export-form-pdf"
+              onclick="exportCurrentFormModalPDF()"
+              class="hidden px-3 py-1.5 bg-rose-600 text-white rounded-xl text-xs font-bold flex items-center gap-1"
+            >
+              <i class="fa-solid fa-file-pdf"></i> Xuất PDF
+            </button>
+            <button
+              id="btn-export-form-excel"
+              onclick="exportCurrentFormModalExcel()"
+              class="hidden px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center gap-1"
+            >
+              <i class="fa-solid fa-file-excel"></i> Xuất Excel
+            </button>
+            <button
+              onclick="closeFillFormModal()"
+              class="w-8 h-8 rounded-full bg-slate-200 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center font-bold"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="printable-form-area" class="p-5 overflow-y-auto space-y-5 flex-grow text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Chọn Biểu Mẫu Bảo Trì</label>
+              <select
+                id="fill-form-template-select"
+                onchange="renderFillFormQuestions()"
+                class="w-full p-2 border rounded-xl bg-white font-bold text-slate-800"
+              ></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Thư Mục Lưu Trữ Hệ Thống</label>
+              <select id="fill-form-system-select" class="w-full p-2 border rounded-xl bg-white font-bold text-slate-800"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ngày Thực Hiện</label>
+              <input type="date" id="fill-form-date" class="w-full p-2 border rounded-xl bg-white font-bold text-slate-800" />
+            </div>
+          </div>
+
+          <!-- Questions Container -->
+          <div id="fill-form-questions-list" class="space-y-3"></div>
+
+          <!-- Photos Attachment for Form -->
+          <div class="border rounded-2xl p-4 space-y-3 bg-slate-50/50">
+            <div class="flex justify-between items-center">
+              <span class="font-extrabold text-slate-700 uppercase text-[11px]">
+                <i class="fa-solid fa-camera text-blue-600 mr-1"></i> Hình ảnh đính kèm phiếu bảo trì (Hỗ trợ nhiều ảnh)
+              </span>
+              <label id="fill-form-photo-upload-label" class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-xl font-bold text-[11px] flex items-center gap-1">
+                <i class="fa-solid fa-upload"></i> Tải ảnh lên
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleFormPhotoUpload(this.files)" />
+              </label>
+            </div>
+            <div id="fill-form-photos-preview" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+          </div>
+
+          <!-- Electronic Signatures & Names -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            <!-- Signature 1: Nhân viên thực hiện -->
+            <div class="border rounded-2xl p-3 bg-white space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-extrabold text-[11px] text-slate-700 uppercase">1. Nhân viên kỹ thuật</span>
+                <button type="button" onclick="clearSignaturePad('sig-tech')" class="text-[10px] text-rose-500 font-bold hover:underline">
+                  Xóa chữ ký
+                </button>
+              </div>
+              <input
+                type="text"
+                id="fill-form-tech-name"
+                placeholder="Họ tên nhân viên..."
+                class="w-full p-1.5 border rounded-lg bg-slate-50 font-bold"
+              />
+              <canvas id="sig-tech" width="240" height="100" class="w-full h-24 border border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+            </div>
+
+            <!-- Signature 2: Bên vận hành -->
+            <div class="border rounded-2xl p-3 bg-white space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-extrabold text-[11px] text-slate-700 uppercase">2. Bên vận hành máy</span>
+                <button type="button" onclick="clearSignaturePad('sig-operator')" class="text-[10px] text-rose-500 font-bold hover:underline">
+                  Xóa chữ ký
+                </button>
+              </div>
+              <input
+                type="text"
+                id="fill-form-operator-name"
+                placeholder="Họ tên người vận hành..."
+                class="w-full p-1.5 border rounded-lg bg-slate-50 font-bold"
+              />
+              <canvas id="sig-operator" width="240" height="100" class="w-full h-24 border border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+            </div>
+
+            <!-- Signature 3: Giám sát -->
+            <div class="border rounded-2xl p-3 bg-white space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-extrabold text-[11px] text-slate-700 uppercase">3. Giám sát xác nhận</span>
+                <button type="button" onclick="clearSignaturePad('sig-supervisor')" class="text-[10px] text-rose-500 font-bold hover:underline">
+                  Xóa chữ ký
+                </button>
+              </div>
+              <input
+                type="text"
+                id="fill-form-supervisor-name"
+                placeholder="Họ tên giám sát..."
+                class="w-full p-1.5 border rounded-lg bg-slate-50 font-bold"
+              />
+              <canvas id="sig-supervisor" width="240" height="100" class="w-full h-24 border border-dashed border-slate-300 rounded-xl bg-slate-50 touch-none cursor-crosshair"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="fill-form-footer" class="p-4 border-t bg-slate-50 flex justify-end gap-2">
+          <button onclick="closeFillFormModal()" class="px-4 py-2 bg-slate-200 rounded-xl text-xs font-bold text-slate-700">
+            Đóng
+          </button>
+          <button
+            id="btn-submit-maintenance-form"
+            onclick="submitMaintenanceForm()"
+            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-paper-plane"></i> Nộp Phiếu & Lưu Cloud
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Login Container -->
+    <div
+      id="login-container"
+      class="fixed inset-0 flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 z-50 p-4 transition-all duration-300"
+    >
+      <div
+        class="bg-white/95 backdrop-blur-md p-8 rounded-3xl shadow-2xl w-full max-w-md border border-white/20"
+      >
+        <div class="mb-6 flex justify-center flex-col items-center">
+          <div
+            class="bg-blue-600 text-white p-4 rounded-2xl shadow-lg shadow-blue-500/30 mb-3"
+          >
+            <i class="fa-solid fa-helmet-safety text-4xl"></i>
+          </div>
+          <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+            KỸ THUẬT & KPI V3.0
+          </h1>
+          <p class="text-xs text-slate-500 mt-1 text-center">
+            Hệ thống Phân Việc & Đánh Giá KPI Đa Người Dùng (Cloud Sync)
+          </p>
+          <div
+            id="login-cloud-status-badge"
+            class="mt-3 px-3 py-1 rounded-full text-[10px] font-black flex items-center gap-1.5 bg-amber-100 text-amber-800"
+          >
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span>ĐANG KẾT NỐI HỆ THỐNG...</span>
+          </div>
+        </div>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Thành viên (User)</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                <i class="fa-solid fa-user-circle"></i>
+              </span>
+              <select
+                id="login-username-select"
+                required
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-bold text-slate-700 transition-all duration-200"
+              ></select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Mật khẩu (Password)</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                <i class="fa-solid fa-lock"></i>
+              </span>
+              <input
+                type="password"
+                id="login-password-input"
+                required
+                placeholder="Nhập mật khẩu..."
+                class="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-bold text-slate-700 transition-all duration-200"
+              />
+              <button
+                type="button"
+                onclick="toggleLoginPasswordVisibility()"
+                class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+              >
+                <i id="login-pass-toggle-icon" class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button
+              type="submit"
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-sm tracking-wide shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all duration-150"
+            >
+              ĐĂNG NHẬP HỆ THỐNG
+            </button>
+            <div
+              id="login-error-message"
+              class="hidden mt-2 text-xs font-bold text-rose-600 text-center"
+            >
+              Mật khẩu hoặc tên đăng nhập không chính xác!
+            </div>
+            <div
+              id="pauseAppToast"
+              class="hidden mt-3 w-full bg-rose-600 text-white py-3 px-4 rounded-xl font-bold text-xs tracking-wide shadow-lg text-center"
+            >
+              <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Hệ thống đang tạm dừng để bảo trì dữ liệu. Vui lòng liên hệ Admin!
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div id="main-workspace" class="hidden flex flex-col min-h-screen">
+      <header
+        class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm px-4 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-3"
+      >
+        <div class="flex items-center gap-3">
+          <div class="bg-blue-600 text-white p-2 rounded-xl flex items-center justify-center shadow-md">
+            <i class="fa-solid fa-screwdriver-wrench text-lg"></i>
+          </div>
+          <div>
+            <h2 class="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight flex items-center gap-2">
+              V3.0 PRO MANAGEMENT
+            </h2>
+            <div class="text-[11px] text-slate-500 flex items-center gap-1.5">
+              <span id="header-user-fullname" class="font-bold text-slate-700">Nạp dữ liệu...</span>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[10px]" id="header-user-role">Vai trò</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative">
+          <div
+            id="menu-overlay"
+            onclick="closeMenu()"
+            class="fixed inset-0 bg-black/50 opacity-0 invisible transition-all duration-300 z-40 lg:hidden"
+          ></div>
+          <button onclick="toggleMenu()" class="fixed top-3 right-3 z-50 lg:hidden p-2.5 bg-slate-100 rounded-xl">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+
+          <nav
+            id="app-nav"
+            class="fixed top-0 left-0 h-screen w-72 bg-white shadow-2xl p-5 z-50 flex flex-col gap-1 -translate-x-full transition-transform duration-300 lg:static lg:h-auto lg:w-auto lg:translate-x-0 lg:flex-row lg:bg-slate-100 lg:shadow-none lg:p-1 lg:rounded-xl text-xs font-bold"
+          >
+            <button
+              onclick="switchTab('weekly-plan')"
+              id="tab-btn-weekly-plan"
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition"
+            >
+              <i class="fa-solid fa-calendar-week text-blue-600"></i>
+              <span>PHÂN CÔNG VIỆC</span>
+            </button>
+
+            <button
+              onclick="switchTab('backlogs')"
+              id="tab-btn-backlogs"
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition"
+            >
+              <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+              <span>TỒN ĐỌNG / PHÁT SINH</span>
+            </button>
+
+            <button
+              onclick="switchTab('maintenance-forms')"
+              id="tab-btn-maintenance-forms"
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition"
+            >
+              <i class="fa-solid fa-file-invoice text-indigo-600"></i>
+              <span>FORM BẢO TRÌ</span>
+            </button>
+
+            <button
+              onclick="switchTab('kpi-dashboard')"
+              id="tab-btn-kpi-dashboard"
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition"
+            >
+              <i class="fa-solid fa-chart-line text-emerald-600"></i>
+              <span>DASHBOARD KPI</span>
+            </button>
+
+            <button
+              onclick="switchTab('admin-config')"
+              id="tab-btn-admin-config"
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition"
+            >
+              <i class="fa-solid fa-gears text-rose-600"></i>
+              <span>CẤU HÌNH ADMIN</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div
+            id="header-cloud-status-badge"
+            class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-800 flex items-center gap-1.5"
+            title="Đồng bộ dữ liệu thời gian thực đa người dùng"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>MULTI-SYNC ON</span>
+          </div>
+
+          <!-- Admin Notification Bell -->
+          <div id="admin-bell-wrapper" class="hidden relative">
+            <button
+              onclick="toggleAdminNotificationDropdown(event)"
+              class="relative text-slate-600 hover:text-blue-600 bg-slate-100 p-2.5 rounded-xl transition duration-200"
+              title="Thông báo form bảo trì"
+            >
+              <i class="fa-solid fa-bell text-sm"></i>
+              <span
+                id="admin-bell-badge"
+                class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center"
+                >0</span
+              >
+            </button>
+            <div
+              id="admin-bell-dropdown"
+              class="hidden absolute right-0 mt-2 bg-white border border-slate-200 shadow-2xl rounded-2xl p-3 z-50 w-[320px] space-y-2 text-left"
+            >
+              <div class="flex justify-between items-center border-b pb-1.5">
+                <span class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                  <i class="fa-solid fa-bell text-blue-500"></i> Thông báo nộp form bảo trì
+                </span>
+                <button
+                  onclick="markAllNotificationsRead(event)"
+                  class="text-[10px] text-blue-600 hover:underline font-bold"
+                >
+                  Đánh dấu đã đọc
+                </button>
+              </div>
+              <div id="admin-bell-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+          <span id="idle-timer" class="hidden sm:flex text-[11px] text-slate-500 bg-slate-100 px-2.5 py-1.5 rounded-xl items-center gap-1 font-semibold">
+            <i class="fa-solid fa-hourglass-half"></i> Tự tắt: Không cài
+          </span>
+
+          <button
+            onclick="openSelfPasswordModal()"
+            class="text-amber-600 hover:text-amber-700 bg-amber-50 hover:bg-amber-100 p-2.5 rounded-xl transition duration-200"
+            title="Đổi mật khẩu cá nhân"
+          >
+            <i class="fa-solid fa-key text-sm"></i>
+          </button>
+
+          <button
+            onclick="logout()"
+            class="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 p-2.5 rounded-xl transition duration-200"
+            title="Đăng xuất"
+          >
+            <i class="fa-solid fa-power-off text-sm"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-grow p-4 lg:p-6 max-w-full overflow-hidden">
+        <!-- SECTION 1: WEEKLY PLAN -->
+        <section id="view-weekly-plan" class="hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <h1 class="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                <i class="fa-solid fa-calendar-days text-blue-600"></i> BẢNG KẾ HOẠCH PHÂN CÔNG TUẦN (WEEKLY PLAN)
+              </h1>
+              <p class="text-xs text-slate-400 mt-1">
+                Đồng bộ nguyên tử từng dòng & ảnh độc lập. Chọn tiến độ <strong>Bàn giao</strong> hoặc <strong>Làm lại</strong> sẽ tự động chuyển sang Bảng Tồn Đọng.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-50 p-1.5 rounded-xl border">
+                <span>Tuần:</span>
+                <select id="week-filter" onchange="changeActiveWeekFilter()" class="bg-white border rounded-lg px-2 py-1 font-bold text-slate-700 outline-none"></select>
+                <button id="delete-week-btn" onclick="deleteCurrentWeek()" title="Xóa tuần đang chọn (Admin)" class="ml-1 p-1.5 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 text-xs font-bold">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+              <button onclick="addNewWeeklyTaskRow()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Thêm dòng công việc
+              </button>
+              <button onclick="addNewNextDayTaskRow()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-day"></i> Tạo ngày kế tiếp
+              </button>
+              <button id="add-week-btn" onclick="createNewNextWeek()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-calendar-plus"></i> Tạo tuần mới
+              </button>
+              <button onclick="exportMonthlyReport()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-file-excel"></i> Xuất Excel
+              </button>
+              <button id="visible-task-row-btn" onclick="document.getElementById('hidden-tasks-panel').classList.toggle('hidden'); renderHiddenTasksTable();" class="bg-slate-600 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-box-archive"></i> Đã ẩn <span id="hidden-tasks-count" class="bg-white/20 rounded-full px-1.5 text-[10px]">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="hidden-tasks-panel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-3 border-b bg-slate-50 font-bold text-xs text-slate-700">Danh sách công việc đã ẩn</div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th class="p-2">Ngày</th>
+                  <th class="p-2">Ca</th>
+                  <th class="p-2">Nhóm</th>
+                  <th class="p-2">Nội dung</th>
+                  <th class="p-2 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="hidden-tasks-body"></tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative">
+            <div class="overflow-auto w-full max-h-[72vh]">
+              <table class="w-full text-left border-collapse min-w-[1450px]" id="weekly-plan-table">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600 text-[11px] font-extrabold tracking-wider uppercase border-b border-slate-300">
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[130px] p-3 text-center">Ngày</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[115px] p-3 text-center">Ca & Màu</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[125px] p-3 text-center">Nhóm đội</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[140px] p-3 text-center">Khu vực</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[250px] p-3 text-center">Nội dung công việc</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[125px] p-3 text-center">Hình ảnh</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[160px] p-3 text-center">Form bảo trì</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[190px] p-3 text-center">Người làm (Họ & Tên)</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[140px] p-3 text-center">Tiến độ KPI</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[170px] p-3 text-center">Ghi chú</th>
+                    <th class="sticky top-0 z-20 bg-slate-100 w-[90px] p-3 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="weekly-plan-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: BACKLOGS -->
+        <section id="view-backlogs" class="hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <h1 class="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                <i class="fa-solid fa-clock-rotate-left text-amber-500"></i> CÔNG VIỆC TỒN ĐỌNG / PHÁT SINH TRONG CA
+              </h1>
+              <p class="text-xs text-slate-400 mt-1">
+                Ghi nhận công việc bàn giao / làm lại. Khi phân việc lại vào ca, dòng tồn đọng tự động chuyển sang Weekly Plan.
+              </p>
+            </div>
+            <div class="flex gap-2">
+              <button id="add-backlog-btn" onclick="createNewBacklogRow()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Tạo dòng phát sinh mới
+              </button>
+              <button onclick="exportBacklogsReport()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-file-excel"></i> Xuất Tồn Đọng Excel
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto w-full">
+              <table class="w-full text-left border-collapse min-w-[1300px]">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600 text-[11px] font-extrabold tracking-wider uppercase border-b border-slate-300">
+                    <th class="w-[125px] p-3 text-center">Ngày</th>
+                    <th class="w-[120px] p-3">Nhóm</th>
+                    <th class="w-[140px] p-3">Khu vực</th>
+                    <th class="w-[260px] p-3">Nội dung công việc</th>
+                    <th class="w-[120px] p-3 text-center">Hình ảnh</th>
+                    <th class="w-[170px] p-3">Người thực hiện cũ</th>
+                    <th class="w-[110px] p-3 text-center">Trạng thái</th>
+                    <th class="w-[160px] p-3 text-center text-indigo-700">Phân việc lại</th>
+                    <th class="w-[160px] p-3">Ghi chú</th>
+                    <th class="w-[75px] p-3 text-center">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="backlogs-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: MAINTENANCE FORMS -->
+        <section id="view-maintenance-forms" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Folder Tree -->
+            <div class="lg:col-span-1 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4 flex flex-col">
+              <div class="flex justify-between items-center border-b pb-2">
+                <h4 class="font-bold text-slate-900 flex items-center gap-2 text-sm">
+                  <i class="fa-solid fa-folder-open text-amber-500"></i> THƯ MỤC HỆ THỐNG
+                </h4>
+                <div class="flex gap-1">
+                  <button onclick="createFolder('root')" class="bg-slate-100 hover:bg-slate-200 p-1.5 rounded-lg text-slate-700 font-bold text-[10px]" title="Thêm thư mục cha">
+                    <i class="fa-solid fa-folder-plus text-amber-600"></i> Cha
+                  </button>
+                  <button onclick="createSubFolder()" class="bg-slate-100 hover:bg-slate-200 p-1.5 rounded-lg text-slate-700 font-bold text-[10px]" title="Thêm thư mục con">
+                    <i class="fa-solid fa-folder-plus text-blue-600"></i> Con
+                  </button>
+                </div>
+              </div>
+              <div class="space-y-1 overflow-y-auto max-h-[520px]" id="folders-tree-container"></div>
+            </div>
+
+            <div class="lg:col-span-3 space-y-6">
+              <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
+                <!-- Form Builder -->
+                <div class="xl:col-span-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                  <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                      <i class="fa-solid fa-pen-ruler text-indigo-600"></i> Thiết Kế Biểu Mẫu Bảo Trì (Form Builder)
+                    </h3>
+                    <button
+                      onclick="openFillFormModal(null)"
+                      class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow-sm"
+                    >
+                      <i class="fa-solid fa-file-pen"></i> Điền Phiếu Ngay
+                    </button>
+                  </div>
+                  <div class="space-y-3 text-xs">
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Tên Form hệ thống *</label>
+                      <input type="text" id="new-template-name" placeholder="Ví dụ: BẢO TRÌ COOLING TOWER, MÁY PHÁT ĐIỆN..." class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Thư Mục Cha Lưu Trữ</label>
+                        <select id="new-template-system" onchange="updateTemplateStorageFolderOptions()" class="w-full p-2 border rounded-xl bg-slate-50 font-bold text-slate-700"></select>
+                      </div>
+                      <div>
+                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Thư Mục Con (Tùy chọn)</label>
+                        <select id="new-template-child-system" class="w-full p-2 border rounded-xl bg-slate-50 font-bold text-slate-700">
+                          <option value="">-- Dùng thư mục cha --</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="border-t pt-3 space-y-3">
+                      <span class="block text-[10px] font-black text-indigo-600 uppercase tracking-wider">CÁC HẠNG MỤC KIỂM TRA & CÂU HỎI</span>
+                      <div id="new-template-questions" class="space-y-3 max-h-80 overflow-y-auto pr-1"></div>
+
+                      <button onclick="addNewQuestionInput()" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-dashed border-indigo-300 flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-plus-circle"></i> Thêm bước kiểm tra mới
+                      </button>
+                    </div>
+                    <button onclick="saveFormTemplate()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-xs shadow-md transition">
+                      LƯU BIỂU MẪU MỚI
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Templates Library -->
+                <div class="xl:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2 border-b pb-2">
+                      <i class="fa-solid fa-list-check text-slate-600"></i> Thư viện biểu mẫu sẵn có
+                    </h3>
+                    <div id="templates-list" class="space-y-2.5 max-h-[480px] overflow-y-auto mt-3 pr-1"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Submitted Forms -->
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap justify-between items-center border-b pb-2 gap-2">
+                  <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-folder-open text-indigo-600"></i> Các phiếu đã nộp trong thư mục:
+                    <span id="current-selected-folder-title" class="text-blue-600 font-black">Hệ điện</span>
+                  </h3>
+                  <div class="flex items-center gap-2">
+                    <select onchange="renderSubmittedFormsList(this.value)" id="filterFormSubmitOfMonth" class="px-3 py-1.5 border border-slate-300 rounded-xl bg-white text-slate-700 font-bold text-xs shadow-sm outline-none">
+                      <option value="">📅 Tất cả các tháng</option>
+                      <option value="01">Tháng 1</option>
+                      <option value="02">Tháng 2</option>
+                      <option value="03">Tháng 3</option>
+                      <option value="04">Tháng 4</option>
+                      <option value="05">Tháng 5</option>
+                      <option value="06">Tháng 6</option>
+                      <option value="07">Tháng 7</option>
+                      <option value="08">Tháng 8</option>
+                      <option value="09">Tháng 9</option>
+                      <option value="10">Tháng 10</option>
+                      <option value="11">Tháng 11</option>
+                      <option value="12">Tháng 12</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1" id="submitted-forms-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4: KPI DASHBOARD -->
+        <section id="view-kpi-dashboard" class="hidden space-y-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <h1 class="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                <i class="fa-solid fa-chart-line text-emerald-600"></i> DASHBOARD THÀNH TÍCH & ĐIỂM SỐ KPI KỸ THUẬT
+              </h1>
+              <p class="text-xs text-slate-400 mt-1">
+                Công thức: <strong>70% Khối lượng công việc</strong> (Xong 10đ, Đang làm 5đ, Làm lại 2đ, Bàn giao 0đ) + <strong>30% Thái độ</strong>. Xếp loại: 99-100% Xuất sắc | 95-98% Giỏi | 90-94% Khá | 70-89% TB.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="month" id="kpi-month-filter" onchange="renderKpiDashboard()" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none" />
+              <button onclick="exportAdvancedSummaryExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-file-excel"></i> Xuất Excel Vinh Danh
+              </button>
+              <button onclick="exportKpiDashboardPDF()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-file-pdf"></i> Xuất PDF KPI
+              </button>
+            </div>
+          </div>
+
+          <div id="kpi-printable-wrapper" class="space-y-4">
+            <!-- BẢNG VINH DANH CHUYÊN SÂU -->
+            <div class="bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 p-6 rounded-3xl text-white shadow-lg space-y-4">
+              <h2 class="text-base font-extrabold tracking-wider text-center flex items-center justify-center gap-2">
+                <i class="fa-solid fa-trophy text-2xl text-yellow-200"></i>
+                BẢNG VINH DANH NHÂN VIÊN XUẤT SẮC THÁNG
+                <i class="fa-solid fa-medal text-2xl text-yellow-200"></i>
+              </h2>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white/15 backdrop-blur-md p-4 rounded-2xl border border-white/25 text-center space-y-1.5">
+                  <div class="text-[10px] font-black tracking-widest text-yellow-100 uppercase">DUTY ENGINEER XUẤT SẮC THÁNG</div>
+                  <div class="text-3xl text-yellow-200"><i class="fa-solid fa-crown"></i></div>
+                  <div id="out-duty-name" class="font-extrabold text-base">-</div>
+                  <div id="out-duty-score" class="text-xs text-white/95 font-semibold">Đang tính điểm...</div>
+                </div>
+                <div class="bg-white/15 backdrop-blur-md p-4 rounded-2xl border border-white/25 text-center space-y-1.5">
+                  <div class="text-[10px] font-black tracking-widest text-yellow-100 uppercase">SENIOR / ENGINEER XUẤT SẮC THÁNG</div>
+                  <div class="text-3xl text-yellow-200"><i class="fa-solid fa-star"></i></div>
+                  <div id="out-tech-name" class="font-extrabold text-base">-</div>
+                  <div id="out-tech-score" class="text-xs text-white/95 font-semibold">Đang tính điểm...</div>
+                </div>
+                <div class="bg-white/15 backdrop-blur-md p-4 rounded-2xl border border-white/25 text-center space-y-1.5">
+                  <div class="text-[10px] font-black tracking-widest text-yellow-100 uppercase">CARPENTER XUẤT SẮC THÁNG</div>
+                  <div class="text-3xl text-yellow-200"><i class="fa-solid fa-award"></i></div>
+                  <div id="out-carp-name" class="font-extrabold text-base">-</div>
+                  <div id="out-carp-score" class="text-xs text-white/95 font-semibold">Đang tính điểm...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6 Highlights Cards per Requirements -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-emerald-100 text-emerald-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-bolt"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Hoàn thành nhiều việc nhất 1 ca</div>
+                  <div id="hl-most-done-shift" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-indigo-100 text-indigo-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-file-circle-check"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Hoàn thành Form bảo trì nhiều nhất tháng</div>
+                  <div id="hl-most-forms-month" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-blue-100 text-blue-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-check-double"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Hoàn thành nhiều việc nhất tháng</div>
+                  <div id="hl-most-done-month" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-amber-100 text-amber-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-hand-holding-hand"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Bàn giao nhiều việc nhất 1 ca</div>
+                  <div id="hl-most-handover-shift" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-rose-100 text-rose-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Bàn giao nhiều việc nhất tháng</div>
+                  <div id="hl-most-handover-month" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="bg-purple-100 text-purple-700 p-3 rounded-xl text-lg"><i class="fa-solid fa-heart"></i></div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase">Thái độ tốt nhất trong tháng</div>
+                  <div id="hl-best-attitude" class="font-extrabold text-slate-800 text-sm">-</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between h-[300px]">
+                <h4 class="font-extrabold text-xs text-slate-500 uppercase tracking-wider">DUTY ENGINEER RANKING</h4>
+                <div class="relative flex-grow h-56 mt-2"><canvas id="kpiDutyChart"></canvas></div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between h-[300px]">
+                <h4 class="font-extrabold text-xs text-slate-500 uppercase tracking-wider">SENIOR / ENGINEER RANKING</h4>
+                <div class="relative flex-grow h-56 mt-2"><canvas id="kpiTechChart"></canvas></div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between h-[300px]">
+                <h4 class="font-extrabold text-xs text-slate-500 uppercase tracking-wider">CARPENTER RANKING</h4>
+                <div class="relative flex-grow h-56 mt-2"><canvas id="kpiCarpenterChart"></canvas></div>
+              </div>
+            </div>
+
+            <!-- Detailed Attitude & Ranking Tables -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap justify-between items-center border-b pb-2 gap-2">
+                <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-clipboard-user text-blue-600"></i> Bảng Chấm Thái Độ (Thang 5) & Xếp Hạng KPI Tổng Hợp
+                </h3>
+                <div class="flex gap-2">
+                  <button onclick="downloadKpiSheetSum()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1">
+                    <i class="fa-solid fa-file-excel"></i> Excel KPI Tổng Hợp
+                  </button>
+                  <button onclick="downloadKpiSheetIndividual()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1">
+                    <i class="fa-solid fa-user-tag"></i> Excel Chi Tiết Từng Người
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <div class="space-y-2">
+                  <span class="block text-xs font-black text-indigo-700 uppercase bg-indigo-50 px-3 py-1.5 rounded-xl">Duty Engineer</span>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-[11px] border-collapse">
+                      <thead>
+                        <tr class="bg-slate-50 border-b">
+                          <th class="p-2">Họ & Tên</th>
+                          <th class="p-2 text-center">CV (70%)</th>
+                          <th class="p-2 text-center">Thái độ (30%)</th>
+                          <th class="p-2 text-center">KPI & Loại</th>
+                        </tr>
+                      </thead>
+                      <tbody id="kpi-group-duty"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <span class="block text-xs font-black text-emerald-700 uppercase bg-emerald-50 px-3 py-1.5 rounded-xl">Senior / Engineer</span>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-[11px] border-collapse">
+                      <thead>
+                        <tr class="bg-slate-50 border-b">
+                          <th class="p-2">Họ & Tên</th>
+                          <th class="p-2 text-center">CV (70%)</th>
+                          <th class="p-2 text-center">Thái độ (30%)</th>
+                          <th class="p-2 text-center">KPI & Loại</th>
+                        </tr>
+                      </thead>
+                      <tbody id="kpi-group-tech"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <span class="block text-xs font-black text-rose-700 uppercase bg-rose-50 px-3 py-1.5 rounded-xl">Carpenter</span>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-[11px] border-collapse">
+                      <thead>
+                        <tr class="bg-slate-50 border-b">
+                          <th class="p-2">Họ & Tên</th>
+                          <th class="p-2 text-center">CV (70%)</th>
+                          <th class="p-2 text-center">Thái độ (30%)</th>
+                          <th class="p-2 text-center">KPI & Loại</th>
+                        </tr>
+                      </thead>
+                      <tbody id="kpi-group-carpenter"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: ADMIN CONFIG -->
+        <section id="view-admin-config" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Left Column: System Controls & Storage Health -->
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <h2 class="font-extrabold text-slate-900 text-sm flex items-center gap-2 border-b pb-2">
+                <i class="fa-solid fa-sliders text-blue-600"></i> Thiết lập chức năng & Bảo trì bộ nhớ hệ thống
+              </h2>
+
+              <!-- Storage Architecture Monitor -->
+              <div class="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs space-y-1.5">
+                <div class="font-extrabold text-emerald-900 flex items-center justify-between">
+                  <span><i class="fa-solid fa-database mr-1"></i> Trạng thái lưu trữ đa luồng (Multi-Doc Cloud)</span>
+                  <span class="px-2 py-0.5 bg-emerald-600 text-white rounded-full text-[10px]">AN TOÀN 100%</span>
+                </div>
+                <div id="storage-health-stats" class="text-[11px] text-emerald-800 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-semibold">
+                  <span>Công việc: 0</span>
+                  <span>Tồn đọng: 0</span>
+                  <span>Hình ảnh: 0</span>
+                  <span>Form nộp: 0</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Tự động đăng xuất phiên</label>
+                  <select id="admin-auto-off" onchange="updateSystemSettings()" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold">
+                    <option value="never">Không bao giờ</option>
+                    <option value="15m">Sau 15 phút</option>
+                    <option value="30m">Sau 30 phút</option>
+                    <option value="1h">Sau 60 phút (1 tiếng)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Thông báo khi nộp Form bảo trì</label>
+                  <select id="admin-notify-on-submit" onchange="updateSystemSettings()" class="w-full p-2.5 border rounded-xl bg-slate-50 font-bold">
+                    <option value="on">Bật (Báo tin nhắn Admin ngay)</option>
+                    <option value="off">Tắt</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="border-t pt-3 space-y-2">
+                <span class="block text-[10px] font-bold text-slate-400 uppercase">Tắt / Mở chức năng đối với tài khoản Nhân viên</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-semibold">
+                  <label class="flex items-center gap-2 cursor-pointer bg-slate-50 px-3 py-2.5 rounded-xl border">
+                    <input type="checkbox" id="perm-kpi" onchange="updateSystemSettings()" class="rounded text-blue-600" />
+                    <span>Mở TAB DASHBOARD KPI</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer bg-slate-50 px-3 py-2.5 rounded-xl border">
+                    <input type="checkbox" id="perm-forms" onchange="updateSystemSettings()" class="rounded text-blue-600" />
+                    <span>Mở TAB FORM BẢO TRÌ</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="border-t pt-3 space-y-2 text-xs">
+                <span class="block text-[10px] font-bold text-slate-400 uppercase">Điều khiển hệ thống & Giải phóng bộ nhớ</span>
+                <div class="flex flex-wrap gap-2 items-center">
+                  <button
+                    id="btn-toggle-pause"
+                    onclick="pauseApplication()"
+                    class="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-colors flex items-center gap-1.5"
+                  >
+                    <i class="fa-solid fa-pause"></i> Tạm dừng ứng dụng
+                  </button>
+                  <button
+                    onclick="freeUpSystemMemory()"
+                    class="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-colors flex items-center gap-1.5"
+                  >
+                    <i class="fa-solid fa-broom"></i> Giải phóng bộ nhớ
+                  </button>
+                  <button
+                    onclick="backupSystem()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl flex items-center gap-1.5 transition-colors"
+                  >
+                    <i class="fa-solid fa-download"></i> Sao lưu JSON
+                  </button>
+                  <button
+                    onclick="document.getElementById('restore-backup-input').click()"
+                    class="bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs py-2 px-3.5 rounded-xl flex items-center gap-1.5 transition-colors"
+                  >
+                    <i class="fa-solid fa-upload"></i> Khôi phục
+                  </button>
+                  <button
+                    onclick="resetApplicationStorage()"
+                    class="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition-colors flex items-center gap-1.5"
+                  >
+                    <i class="fa-solid fa-rotate-left"></i> Khôi phục gốc
+                  </button>
+                  <input id="restore-backup-input" type="file" accept=".json" hidden onchange="restoreBackup(this)" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Account & Password Management -->
+            <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap justify-between items-center border-b pb-2 gap-2">
+                <h2 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-users-gear text-emerald-600"></i> Quản lý Tài khoản & Cấp Mật Khẩu (User / Admin)
+                </h2>
+                <button
+                  onclick="openAddMemberModal()"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm"
+                >
+                  <i class="fa-solid fa-user-plus"></i> Thêm Nhân Viên / Admin
+                </button>
+              </div>
+              <div class="overflow-x-auto max-h-[380px]">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-600 font-bold uppercase border-b border-slate-200">
+                      <th class="p-2.5">Họ & Tên</th>
+                      <th class="p-2.5">User</th>
+                      <th class="p-2.5">Chức danh</th>
+                      <th class="p-2.5">Quyền</th>
+                      <th class="p-2.5 text-center">Cấp MK / Sửa</th>
+                      <th class="p-2.5 text-center">Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="members-list-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      /* =========================================================================
+       * 1. CRYPTO & PASSWORD SECURITY HELPERS (SHA-256 + Backward Compatibility)
+       * ========================================================================= */
+      async function hashPasswordSHA256(plainText) {
+        if (!plainText) return "";
+        if (plainText.startsWith("sha256:")) return plainText;
+        try {
+          const encoder = new TextEncoder();
+          const data = encoder.encode("KPI_PRO_SALT_" + plainText);
+          const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          const hashHex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+          return "sha256:" + hashHex;
+        } catch (e) {
+          return plainText;
+        }
+      }
+
+      async function verifyPassword(inputPlain, storedPass) {
+        if (!storedPass) return false;
+        if (storedPass.startsWith("sha256:")) {
+          const hashedInput = await hashPasswordSHA256(inputPlain);
+          return hashedInput === storedPass;
+        }
+        return inputPlain === storedPass;
+      }
+
+      /* =========================================================================
+       * 2. INDEXED-DB LOCAL CACHE (NO 5MB LOCALSTORAGE QUOTA LIMIT)
+       * ========================================================================= */
+      const LocalMediaCache = {
+        dbPromise: null,
+        init() {
+          if (this.dbPromise) return this.dbPromise;
+          this.dbPromise = new Promise((resolve) => {
+            if (!window.indexedDB) return resolve(null);
+            const req = indexedDB.open("kpi_pro_media_cache_v3", 1);
+            req.onupgradeneeded = (e) => {
+              const idb = e.target.result;
+              if (!idb.objectStoreNames.contains("media")) {
+                idb.createObjectStore("media", { keyPath: "id" });
+              }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = () => resolve(null);
+          });
+          return this.dbPromise;
+        },
+        async get(id) {
+          const idb = await this.init();
+          if (!idb) return null;
+          return new Promise((resolve) => {
+            const tx = idb.transaction("media", "readonly");
+            const req = tx.objectStore("media").get(id);
+            req.onsuccess = () => resolve(req.result ? req.result.dataUrl : null);
+            req.onerror = () => resolve(null);
+          });
+        },
+        async set(id, dataUrl) {
+          const idb = await this.init();
+          if (!idb || !dataUrl) return;
+          return new Promise((resolve) => {
+            const tx = idb.transaction("media", "readwrite");
+            tx.objectStore("media").put({ id, dataUrl, ts: Date.now() });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          });
+        },
+        async clear() {
+          const idb = await this.init();
+          if (!idb) return;
+          const tx = idb.transaction("media", "readwrite");
+          tx.objectStore("media").clear();
+        },
+      };
+
+      /* =========================================================================
+       * 3. IMAGE COMPRESSION & DEDICATED CLOUD MEDIA STORAGE (ZERO IMAGE LOSS)
+       * ========================================================================= */
+      function compressImage(file, maxWidth = 900, maxHeight = 900, quality = 0.65) {
+        return new Promise((resolve) => {
+          if (!file || !file.type.startsWith("image/")) {
+            resolve(null);
+            return;
+          }
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+              let width = img.width;
+              let height = img.height;
+              if (width > height) {
+                if (width > maxWidth) {
+                  height = Math.round((height * maxWidth) / width);
+                  width = maxWidth;
+                }
+              } else {
+                if (maxHeight && height > maxHeight) {
+                  width = Math.round((width * maxHeight) / height);
+                  height = maxHeight;
+                }
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL("image/jpeg", quality));
+            };
+            img.onerror = () => resolve(event.target.result);
+          };
+          reader.onerror = () => resolve(null);
+        });
+      }
+
+      const memoryMediaMap = {}; // In-memory fast lookup { photoId: dataUrl }
+
+      async function uploadMediaToCloud(file, parentType, parentId) {
+        const dataUrl = await compressImage(file, 900, 900, 0.65);
+        if (!dataUrl) return null;
+
+        const photoId = "img_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+        memoryMediaMap[photoId] = dataUrl;
+        await LocalMediaCache.set(photoId, dataUrl);
+
+        if (isCloudActive && db) {
+          // Store each image in its OWN Firestore document in `kpi_media` (~60-120KB, never hits 1MB limit!)
+          await db.collection("kpi_media").doc(photoId).set({
+            id: photoId,
+            parentType: parentType,
+            parentId: parentId,
+            dataUrl: dataUrl,
+            uploadedBy: state.currentUser ? state.currentUser.fullname : "User",
+            createdAt: Date.now(),
+          });
+        }
+        return photoId;
+      }
+
+      async function fetchMediaUrl(photoIdOrDataUrl) {
+        if (!photoIdOrDataUrl) return null;
+        if (photoIdOrDataUrl.startsWith("data:image")) return photoIdOrDataUrl;
+        if (memoryMediaMap[photoIdOrDataUrl]) return memoryMediaMap[photoIdOrDataUrl];
+
+        const cached = await LocalMediaCache.get(photoIdOrDataUrl);
+        if (cached) {
+          memoryMediaMap[photoIdOrDataUrl] = cached;
+          return cached;
+        }
+
+        if (isCloudActive && db) {
+          try {
+            const docSnap = await db.collection("kpi_media").doc(photoIdOrDataUrl).get();
+            if (docSnap.exists) {
+              const url = docSnap.data().dataUrl;
+              memoryMediaMap[photoIdOrDataUrl] = url;
+              await LocalMediaCache.set(photoIdOrDataUrl, url);
+              return url;
+            }
+          } catch (e) {
+            console.warn("Error fetching media doc:", photoIdOrDataUrl, e);
+          }
+        }
+        return null;
+      }
+
+      /* =========================================================================
+       * 4. UI TOASTS & CONFIRM DIALOGS
+       * ========================================================================= */
+      function showCustomToast(message, type = "info") {
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+        const toast = document.createElement("div");
+        const bg =
+          type === "success"
+            ? "bg-emerald-600"
+            : type === "error"
+            ? "bg-rose-600"
+            : type === "warning"
+            ? "bg-amber-500"
+            : "bg-blue-600";
+        toast.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 transition-all duration-300 pointer-events-auto transform translate-x-full`;
+        toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${message}</span>`;
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.remove("translate-x-full"));
+        setTimeout(() => {
+          toast.classList.add("translate-x-full");
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      function showConfirm(title, message, onOk) {
+        const modal = document.getElementById("custom-confirm-modal");
+        document.getElementById("confirm-title").innerText = title;
+        document.getElementById("confirm-message").innerText = message;
+        modal.classList.remove("hidden");
+
+        const okBtn = document.getElementById("confirm-ok-btn");
+        const cancelBtn = document.getElementById("confirm-cancel-btn");
+
+        const cleanUp = () => {
+          modal.classList.add("hidden");
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+        };
+
+        okBtn.onclick = () => {
+          cleanUp();
+          if (onOk) onOk();
+        };
+        cancelBtn.onclick = cleanUp;
+      }
+
+      /* =========================================================================
+       * 5. APPLICATION STATE & DEFAULT DATA
+       * ========================================================================= */
+      const predefinedSystems = [
+        "Hệ điện",
+        "Hệ lạnh",
+        "Hệ STP",
+        "Hệ AV",
+        "Hệ PCCC",
+        "Hệ Car parking",
+        "Hệ Nước",
+        "Hạ Tầng",
+        "Hệ Thiết Bị Bếp",
+        "Hệ Thiết Bị Phòng GYM",
+        "Hệ Quạt",
+        "Hệ BMS",
+        "Hệ Inavate",
+      ];
+
+      const defaultMembers = [
+        {
+          id: "mem-admin",
+          fullname: "Admin Hệ Thống",
+          user: "admin",
+          pass: "admin123",
+          role: "Admin",
+          title: "Duty Engineer",
+          attitudeGrades: { supervisor: 5, attendance: 5, initiative: 5, feedback: 5 },
+        },
+        {
+          id: "mem-01",
+          fullname: "Tạ Đức Long",
+          user: "longtd",
+          pass: "123",
+          role: "Thành viên",
+          title: "Duty Engineer",
+          attitudeGrades: { supervisor: 5, attendance: 4.5, initiative: 5, feedback: 5 },
+        },
+        {
+          id: "mem-02",
+          fullname: "Võ Tấn Đạt",
+          user: "datvt",
+          pass: "123",
+          role: "Thành viên",
+          title: "Senior Engineer",
+          attitudeGrades: { supervisor: 4.8, attendance: 5, initiative: 4.5, feedback: 4.8 },
+        },
+        {
+          id: "mem-03",
+          fullname: "Nguyễn Anh Duy",
+          user: "duyna",
+          pass: "123",
+          role: "Thành viên",
+          title: "Engineer",
+          attitudeGrades: { supervisor: 5, attendance: 5, initiative: 5, feedback: 4.8 },
+        },
+        {
+          id: "mem-04",
+          fullname: "Trần Minh Tâm",
+          user: "tamtm",
+          pass: "123",
+          role: "Thành viên",
+          title: "Carpenter",
+          attitudeGrades: { supervisor: 5, attendance: 5, initiative: 4.5, feedback: 5 },
+        },
+      ];
+
+      const defaultTemplates = [
+        {
+          id: "tmpl-cooling",
+          name: "BẢO TRÌ COOLING TOWER",
+          system: "Hệ lạnh",
+          childSystem: "",
+          questions: [
+            {
+              question: "Kiểm tra độ rung và tiếng ồn tháp giải nhiệt",
+              description: "Đảm bảo quạt quay êm, không va chạm thành tháp",
+              type: "option",
+              options: ["YES", "NO", "N/A"],
+            },
+            {
+              question: "Kiểm tra dòng điện motor quạt (A) & mực nước bồn",
+              description: "Ghi nhận thông số thực tế đo được",
+              type: "text",
+            },
+          ],
+        },
+      ];
+
+      let state = {
+        currentUser: null,
+        currentRole: "Thành viên",
+        members: [],
+        tasks: [],
+        backlogs: [],
+        templates: [],
+        formSubmissions: [],
+        folders: [],
+        currentFolder: "Hệ điện",
+        weeks: ["Tuần 23 (01/06 - 07/06/2026)", "Tuần 24 (08/06 - 14/06/2026)"],
+        adminNotifications: [],
+        mediaCount: 0,
+        settings: {
+          autoOff: "never",
+          notifyOnSubmit: "on",
+          visibleTabs: { kpi: true, forms: true },
+          systemPause: false,
+        },
+      };
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyD5idllCVzyDn9eOPlNJQDnuWjErjRkNjg",
+        authDomain: "engineer-kpi.firebaseapp.com",
+        projectId: "engineer-kpi",
+        storageBucket: "engineer-kpi.firebasestorage.app",
+        messagingSenderId: "935375022936",
+        appId: "1:935375022936:web:7e4d8fb4b1e9c326d4532d",
+      };
+
+      let db = null;
+      let isCloudActive = false;
+      let activeWeekFilterVal = "Tuần 23 (01/06 - 07/06/2026)";
+      let idleSecondsLeft = null;
+      let idleIntervalId = null;
+
+      /* =========================================================================
+       * 6. FIREBASE MULTI-COLLECTION REALTIME SYNC (ATOMIC & UNLIMITED SCALE)
+       * ========================================================================= */
+      async function initFirebase() {
+        try {
+          if (typeof firebase !== "undefined") {
+            if (!firebase.apps.length) {
+              firebase.initializeApp(firebaseConfig);
+            }
+            db = firebase.firestore();
+            try {
+              await db.enablePersistence({ synchronizeTabs: true });
+            } catch (err) {
+              console.warn("Persistence notice:", err.code);
+            }
+            isCloudActive = true;
+            updateCloudStatus("connected");
+            await migrateLegacySingleDocIfNeeded();
+            setupGranularRealtimeSync();
+          } else {
+            loadLocalFallback();
+          }
+        } catch (e) {
+          console.error("Firebase init error:", e);
+          updateCloudStatus("error");
+          loadLocalFallback();
+        }
+      }
+
+      // Auto-migrate old single-document `system_kpi_v28/data_state` into granular collections once
+      async function migrateLegacySingleDocIfNeeded() {
+        if (!db) return;
+        try {
+          const configSnap = await db.collection("system_kpi_v28").doc("config").get();
+          if (configSnap.exists && configSnap.data().v3Migrated) return;
+
+          const legacySnap = await db.collection("system_kpi_v28").doc("data_state").get();
+          if (legacySnap.exists) {
+            const old = legacySnap.data();
+            const batch = db.batch();
+
+            (old.members || defaultMembers).forEach((m) => {
+              batch.set(db.collection("kpi_members").doc(String(m.id)), m, { merge: true });
+            });
+            (old.templates || defaultTemplates).forEach((t) => {
+              batch.set(db.collection("kpi_templates").doc(String(t.id)), t, { merge: true });
+            });
+            (old.folders || []).forEach((f) => {
+              const fid = f.id || "fld_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+              batch.set(db.collection("kpi_folders").doc(fid), { ...f, id: fid }, { merge: true });
+            });
+
+            // Migrate tasks & extract any inline base64 photos into `kpi_media`
+            for (const t of old.tasks || []) {
+              const photoIds = [...(t.photoIds || [])];
+              if (Array.isArray(t.photos)) {
+                for (const p of t.photos) {
+                  if (p && p.startsWith("data:image")) {
+                    const pid = "img_mig_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+                    await db.collection("kpi_media").doc(pid).set({
+                      id: pid,
+                      parentType: "task",
+                      parentId: String(t.id),
+                      dataUrl: p,
+                      createdAt: Date.now(),
+                    });
+                    photoIds.push(pid);
+                  }
+                }
+              }
+              const cleanTask = { ...t, photoIds };
+              delete cleanTask.photos;
+              batch.set(db.collection("kpi_tasks").doc(String(t.id)), cleanTask, { merge: true });
+            }
+
+            // Migrate backlogs & extract any inline base64 photos
+            for (const b of old.backlogs || []) {
+              const photoIds = [...(b.photoIds || [])];
+              if (Array.isArray(b.photos)) {
+                for (const p of b.photos) {
+                  if (p && p.startsWith("data:image")) {
+                    const pid = "img_mig_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+                    await db.collection("kpi_media").doc(pid).set({
+                      id: pid,
+                      parentType: "backlog",
+                      parentId: String(b.id),
+                      dataUrl: p,
+                      createdAt: Date.now(),
+                    });
+                    photoIds.push(pid);
+                  }
+                }
+              }
+              const cleanBacklog = { ...b, photoIds };
+              delete cleanBacklog.photos;
+              batch.set(db.collection("kpi_backlogs").doc(String(b.id)), cleanBacklog, { merge: true });
+            }
+
+            batch.set(
+              db.collection("system_kpi_v28").doc("config"),
+              {
+                v3Migrated: true,
+                weeks: old.weeks || state.weeks,
+                settings: old.settings || state.settings,
+              },
+              { merge: true }
+            );
+            await batch.commit();
+          } else {
+            // Fresh initialization
+            const batch = db.batch();
+            defaultMembers.forEach((m) => batch.set(db.collection("kpi_members").doc(m.id), m));
+            defaultTemplates.forEach((t) => batch.set(db.collection("kpi_templates").doc(t.id), t));
+            batch.set(db.collection("system_kpi_v28").doc("config"), {
+              v3Migrated: true,
+              weeks: state.weeks,
+              settings: state.settings,
+            });
+            await batch.commit();
+          }
+        } catch (err) {
+          console.warn("Migration check note:", err);
+        }
+      }
+
+      function setupGranularRealtimeSync() {
+        if (!db) return;
+
+        // 1. Global Config & Weeks Listener
+        db.collection("system_kpi_v28")
+          .doc("config")
+          .onSnapshot((docSnap) => {
+            if (docSnap.exists) {
+              const data = docSnap.data();
+              if (Array.isArray(data.weeks) && data.weeks.length > 0) {
+                state.weeks = data.weeks;
+                if (!state.weeks.includes(activeWeekFilterVal)) {
+                  activeWeekFilterVal = state.weeks[0];
+                }
+              }
+              if (data.settings) {
+                state.settings = { ...state.settings, ...data.settings };
+              }
+              setupWeeklyFilters();
+              applyRoleAndSettingsPermissions();
+            }
+          });
+
+        // 2. Members Collection Listener (Users & Admins)
+        db.collection("kpi_members").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.members = list.length > 0 ? list : JSON.parse(JSON.stringify(defaultMembers));
+          populateUserDropdown();
+          loadKeepLoggedIn();
+          renderMembersTable();
+          renderKpiDashboard();
+        });
+
+        // 3. Tasks Collection Listener (Each task is an independent document!)
+        db.collection("kpi_tasks").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.tasks = list;
+          // Do not re-render while user is actively typing in a table input/textarea
+          const activeEl = document.activeElement;
+          const isEditingCell =
+            activeEl &&
+            activeEl.closest("#weekly-plan-table-body") &&
+            (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+          if (!isEditingCell) {
+            renderWeeklyPlanTable();
+          }
+          renderKpiDashboard();
+          updateStorageStatsUI();
+        });
+
+        // 4. Backlogs Collection Listener
+        db.collection("kpi_backlogs").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.backlogs = list;
+          const activeEl = document.activeElement;
+          const isEditingCell =
+            activeEl &&
+            activeEl.closest("#backlogs-table-body") &&
+            (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+          if (!isEditingCell) {
+            renderBacklogsTable();
+          }
+          updateStorageStatsUI();
+        });
+
+        // 5. Templates & Folders Listeners
+        db.collection("kpi_templates").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.templates = list.length > 0 ? list : JSON.parse(JSON.stringify(defaultTemplates));
+          renderTemplatesLibrary();
+          populateFormTemplateDropdowns();
+        });
+
+        db.collection("kpi_folders").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.folders = list;
+          renderFolderTree();
+          populateFolderDropdowns();
+        });
+
+        // 6. Submitted Maintenance Forms Listener
+        db.collection("form_submissions").onSnapshot((snap) => {
+          const list = [];
+          snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          state.formSubmissions = list;
+          renderSubmittedFormsList();
+          renderKpiDashboard();
+          updateStorageStatsUI();
+        });
+
+        // 7. Admin Notifications Listener
+        db.collection("kpi_notifications")
+          .orderBy("createdAt", "desc")
+          .limit(30)
+          .onSnapshot((snap) => {
+            const list = [];
+            snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+            state.adminNotifications = list;
+            renderAdminNotifications();
+          });
+
+        // 8. Media Count Monitor
+        db.collection("kpi_media").onSnapshot((snap) => {
+          state.mediaCount = snap.size;
+          updateStorageStatsUI();
+        });
+      }
+
+      function loadLocalFallback() {
+        const saved = localStorage.getItem("kpi_v3_fallback");
+        if (saved) {
+          try {
+            Object.assign(state, JSON.parse(saved));
+          } catch (e) {}
+        }
+        if (state.members.length === 0) state.members = JSON.parse(JSON.stringify(defaultMembers));
+        if (state.templates.length === 0) state.templates = JSON.parse(JSON.stringify(defaultTemplates));
+        populateUserDropdown();
+        setupWeeklyFilters();
+        loadKeepLoggedIn();
+        refreshAllViews();
+      }
+
+      function updateCloudStatus(status) {
+        const badge = document.getElementById("header-cloud-status-badge");
+        const loginBadge = document.getElementById("login-cloud-status-badge");
+        if (status === "connected") {
+          if (badge) {
+            badge.className = "px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-800 flex items-center gap-1.5";
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>MULTI-SYNC ON</span>`;
+          }
+          if (loginBadge) {
+            loginBadge.className = "mt-3 px-3 py-1 rounded-full text-[10px] font-black flex items-center gap-1.5 bg-emerald-100 text-emerald-800";
+            loginBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>SẴN SÀNG ĐA NGƯỜI DÙNG (CLOUD)</span>`;
+          }
+        } else {
+          if (badge) {
+            badge.className = "px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-100 text-amber-800 flex items-center gap-1.5";
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>OFFLINE CACHE</span>`;
+          }
+        }
+      }
+
+      async function saveConfigDoc() {
+        if (isCloudActive && db) {
+          await db.collection("system_kpi_v28").doc("config").set(
+            {
+              weeks: state.weeks,
+              settings: state.settings,
+              updatedAt: Date.now(),
+            },
+            { merge: true }
+          );
+        }
+      }
+
+      /* =========================================================================
+       * 7. AUTHENTICATION, ROLES & PASSWORD MANAGEMENT (USER & ADMIN)
+       * ========================================================================= */
+      function populateUserDropdown() {
+        const select = document.getElementById("login-username-select");
+        if (!select) return;
+        const prev = select.value;
+        select.innerHTML = '<option value="">-- Chọn tài khoản đăng nhập --</option>';
+        state.members.forEach((m) => {
+          select.innerHTML += `<option value="${m.user}">${m.fullname} (${m.title || m.role})</option>`;
+        });
+        if (prev) select.value = prev;
+      }
+
+      function loadKeepLoggedIn() {
+        const keepId = sessionStorage.getItem("kpi_app_current_user_id");
+        if (!keepId) return;
+        const found = state.members.find((m) => String(m.id) === String(keepId));
+        if (found) {
+          // Check if system is paused and user is not Admin
+          if (state.settings.systemPause && found.role !== "Admin") {
+            logout();
+            document.getElementById("pauseAppToast")?.classList.remove("hidden");
+            return;
+          }
+          state.currentUser = found;
+          state.currentRole = found.role || "Thành viên";
+          document.getElementById("login-container")?.classList.add("hidden");
+          document.getElementById("main-workspace")?.classList.remove("hidden");
+          document.getElementById("header-user-fullname").innerText = found.fullname;
+          document.getElementById("header-user-role").innerText = `${found.role} • ${found.title || ""}`;
+          applyRoleAndSettingsPermissions();
+          const savedTab = sessionStorage.getItem("activeTab") || "weekly-plan";
+          switchTab(savedTab);
+        }
+      }
+
+      document.getElementById("login-form").onsubmit = async function (e) {
+        e.preventDefault();
+        const u = document.getElementById("login-username-select").value;
+        const p = document.getElementById("login-password-input").value;
+        const errEl = document.getElementById("login-error-message");
+        const pauseEl = document.getElementById("pauseAppToast");
+        errEl.classList.add("hidden");
+        pauseEl.classList.add("hidden");
+
+        const found = state.members.find((m) => m.user === u);
+        if (!found) {
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        const isValid = await verifyPassword(p, found.pass);
+        if (!isValid) {
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        // Block non-admin if system is paused
+        if (state.settings.systemPause && found.role !== "Admin") {
+          pauseEl.classList.remove("hidden");
+          return;
+        }
+
+        // Auto-upgrade legacy plain-text password to SHA-256 on successful login
+        if (!String(found.pass).startsWith("sha256:") && isCloudActive && db) {
+          const hashed = await hashPasswordSHA256(p);
+          await db.collection("kpi_members").doc(found.id).update({ pass: hashed });
+        }
+
+        state.currentUser = found;
+        state.currentRole = found.role || "Thành viên";
+        sessionStorage.setItem("kpi_app_current_user_id", found.id);
+        document.getElementById("login-password-input").value = "";
+        document.getElementById("login-container").classList.add("hidden");
+        document.getElementById("main-workspace").classList.remove("hidden");
+        document.getElementById("header-user-fullname").innerText = found.fullname;
+        document.getElementById("header-user-role").innerText = `${found.role} • ${found.title || ""}`;
+
+        applyRoleAndSettingsPermissions();
+        resetIdleTimer();
+        switchTab("weekly-plan");
+        showCustomToast(`Xin chào ${found.fullname}!`, "success");
+      };
+
+      function logout() {
+        state.currentUser = null;
+        sessionStorage.removeItem("kpi_app_current_user_id");
+        if (idleIntervalId) clearInterval(idleIntervalId);
+        document.getElementById("main-workspace").classList.add("hidden");
+        document.getElementById("login-container").classList.remove("hidden");
+      }
+
+      function toggleLoginPasswordVisibility() {
+        const inp = document.getElementById("login-password-input");
+        const icon = document.getElementById("login-pass-toggle-icon");
+        if (inp.type === "password") {
+          inp.type = "text";
+          icon.className = "fa-solid fa-eye-slash";
+        } else {
+          inp.type = "password";
+          icon.className = "fa-solid fa-eye";
+        }
+      }
+
+      function applyRoleAndSettingsPermissions() {
+        const isAdmin = state.currentUser && state.currentUser.role === "Admin";
+
+        // Admin-only UI elements
+        const adminTabBtn = document.getElementById("tab-btn-admin-config");
+        const deleteWeekBtn = document.getElementById("delete-week-btn");
+        const addWeekBtn = document.getElementById("add-week-btn");
+        const adminBellWrapper = document.getElementById("admin-bell-wrapper");
+
+        if (adminTabBtn) adminTabBtn.classList.toggle("hidden", !isAdmin);
+        if (deleteWeekBtn) deleteWeekBtn.classList.toggle("hidden", !isAdmin);
+        if (addWeekBtn) addWeekBtn.classList.toggle("hidden", !isAdmin);
+        if (adminBellWrapper) adminBellWrapper.classList.toggle("hidden", !isAdmin);
+
+        // Visibility toggles for regular users
+        const kpiTabBtn = document.getElementById("tab-btn-kpi-dashboard");
+        const formsTabBtn = document.getElementById("tab-btn-maintenance-forms");
+        if (kpiTabBtn) {
+          kpiTabBtn.classList.toggle("hidden", !isAdmin && !state.settings.visibleTabs?.kpi);
+        }
+        if (formsTabBtn) {
+          formsTabBtn.classList.toggle("hidden", !isAdmin && !state.settings.visibleTabs?.forms);
+        }
+
+        // Sync Admin Config Controls
+        const autoOffSel = document.getElementById("admin-auto-off");
+        const notifySel = document.getElementById("admin-notify-on-submit");
+        const permKpi = document.getElementById("perm-kpi");
+        const permForms = document.getElementById("perm-forms");
+        const pauseBtn = document.getElementById("btn-toggle-pause");
+
+        if (autoOffSel) autoOffSel.value = state.settings.autoOff || "never";
+        if (notifySel) notifySel.value = state.settings.notifyOnSubmit || "on";
+        if (permKpi) permKpi.checked = state.settings.visibleTabs?.kpi !== false;
+        if (permForms) permForms.checked = state.settings.visibleTabs?.forms !== false;
+
+        if (pauseBtn) {
+          if (state.settings.systemPause) {
+            pauseBtn.className = "bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 px-3.5 rounded-xl flex items-center gap-1.5";
+            pauseBtn.innerHTML = `<i class="fa-solid fa-play"></i> Mở lại ứng dụng (Đang tạm dừng)`;
+          } else {
+            pauseBtn.className = "bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs py-2 px-3.5 rounded-xl flex items-center gap-1.5";
+            pauseBtn.innerHTML = `<i class="fa-solid fa-pause"></i> Tạm dừng ứng dụng`;
+          }
+        }
+      }
+
+      /* Self Change Password Modal */
+      function openSelfPasswordModal() {
+        document.getElementById("self-old-pass").value = "";
+        document.getElementById("self-new-pass").value = "";
+        document.getElementById("self-confirm-pass").value = "";
+        document.getElementById("self-password-modal").classList.remove("hidden");
+      }
+
+      document.getElementById("self-password-form").onsubmit = async function (e) {
+        e.preventDefault();
+        if (!state.currentUser) return;
+        const oldP = document.getElementById("self-old-pass").value;
+        const newP = document.getElementById("self-new-pass").value;
+        const confP = document.getElementById("self-confirm-pass").value;
+
+        if (newP !== confP) {
+          showCustomToast("Mật khẩu xác nhận không khớp!", "error");
+          return;
+        }
+        const okOld = await verifyPassword(oldP, state.currentUser.pass);
+        if (!okOld) {
+          showCustomToast("Mật khẩu hiện tại không đúng!", "error");
+          return;
+        }
+
+        const hashed = await hashPasswordSHA256(newP);
+        if (isCloudActive && db) {
+          await db.collection("kpi_members").doc(state.currentUser.id).update({ pass: hashed });
+        }
+        state.currentUser.pass = hashed;
+        document.getElementById("self-password-modal").classList.add("hidden");
+        showCustomToast("Đổi mật khẩu thành công!", "success");
+      };
+
+      /* Admin Account & Password Management */
+      function renderMembersTable() {
+        const tbody = document.getElementById("members-list-table");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+        state.members.forEach((m) => {
+          const isRootAdmin = m.user === "admin";
+          const tr = document.createElement("tr");
+          tr.className = "border-b hover:bg-slate-50";
+          tr.innerHTML = `
+            <td class="p-2.5 font-bold text-slate-800">${m.fullname}</td>
+            <td class="p-2.5 font-mono text-slate-500">${m.user}</td>
+            <td class="p-2.5 font-semibold text-slate-700">${m.title || "-"}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                m.role === "Admin" ? "bg-rose-100 text-rose-700" : "bg-blue-100 text-blue-700"
+              }">${m.role}</span>
+            </td>
+            <td class="p-2.5 text-center">
+              <button onclick="openEditMemberModal('${m.id}')" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg font-bold text-[11px]">
+                <i class="fa-solid fa-key mr-1"></i>Cấp MK / Sửa
+              </button>
+            </td>
+            <td class="p-2.5 text-center">
+              ${
+                isRootAdmin
+                  ? '<span class="text-[10px] text-slate-400 font-bold">Gốc</span>'
+                  : `<button onclick="deleteMemberAccount('${m.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-trash-can"></i></button>`
+              }
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function openAddMemberModal() {
+        document.getElementById("member-modal-title").innerHTML = `<i class="fa-solid fa-user-plus text-emerald-600"></i> Thêm Nhân Viên / Admin Mới`;
+        document.getElementById("mem-edit-id").value = "";
+        document.getElementById("mem-fullname").value = "";
+        document.getElementById("mem-username").value = "";
+        document.getElementById("mem-username").disabled = false;
+        document.getElementById("mem-password").value = "";
+        document.getElementById("mem-password").required = true;
+        document.getElementById("mem-pass-label").innerText = "Mật khẩu cấp mới *";
+        document.getElementById("mem-role").value = "Thành viên";
+        document.getElementById("mem-title").value = "Engineer";
+        document.getElementById("member-modal").classList.remove("hidden");
+      }
+
+      function openEditMemberModal(memberId) {
+        const m = state.members.find((x) => x.id === memberId);
+        if (!m) return;
+        document.getElementById("member-modal-title").innerHTML = `<i class="fa-solid fa-key text-amber-500"></i> Cấp Lại Mật Khẩu & Quyền: ${m.fullname}`;
+        document.getElementById("mem-edit-id").value = m.id;
+        document.getElementById("mem-fullname").value = m.fullname;
+        document.getElementById("mem-username").value = m.user;
+        document.getElementById("mem-username").disabled = m.user === "admin";
+        document.getElementById("mem-password").value = "";
+        document.getElementById("mem-password").required = false;
+        document.getElementById("mem-pass-label").innerText = "Mật khẩu mới (Để trống nếu giữ nguyên MK cũ)";
+        document.getElementById("mem-role").value = m.role || "Thành viên";
+        document.getElementById("mem-title").value = m.title || "Engineer";
+        document.getElementById("member-modal").classList.remove("hidden");
+      }
+
+      function closeMemberModal() {
+        document.getElementById("member-modal").classList.add("hidden");
+      }
+
+      document.getElementById("member-modal-form").onsubmit = async function (e) {
+        e.preventDefault();
+        const editId = document.getElementById("mem-edit-id").value;
+        const fullname = document.getElementById("mem-fullname").value.trim();
+        const username = document.getElementById("mem-username").value.trim().toLowerCase();
+        const rawPass = document.getElementById("mem-password").value.trim();
+        const role = document.getElementById("mem-role").value;
+        const title = document.getElementById("mem-title").value;
+
+        if (!fullname || !username) return;
+
+        if (editId) {
+          const updateData = { fullname, user: username, role, title };
+          if (rawPass) {
+            updateData.pass = await hashPasswordSHA256(rawPass);
+          }
+          if (isCloudActive && db) {
+            await db.collection("kpi_members").doc(editId).update(updateData);
+          }
+          showCustomToast(`Đã cập nhật tài khoản & mật khẩu cho ${fullname}!`, "success");
+        } else {
+          if (state.members.some((m) => m.user === username)) {
+            showCustomToast("Tên đăng nhập đã tồn tại!", "error");
+            return;
+          }
+          if (!rawPass) {
+            showCustomToast("Vui lòng nhập mật khẩu!", "error");
+            return;
+          }
+          const newId = "mem-" + Date.now();
+          const hashedPass = await hashPasswordSHA256(rawPass);
+          const newMember = {
+            id: newId,
+            fullname,
+            user: username,
+            pass: hashedPass,
+            role,
+            title,
+            attitudeGrades: { supervisor: 5, attendance: 5, initiative: 5, feedback: 5 },
+          };
+          if (isCloudActive && db) {
+            await db.collection("kpi_members").doc(newId).set(newMember);
+          }
+          showCustomToast(`Đã tạo tài khoản ${fullname} thành công!`, "success");
+        }
+        closeMemberModal();
+      };
+
+      function deleteMemberAccount(memberId) {
+        const m = state.members.find((x) => x.id === memberId);
+        if (!m || m.user === "admin") return;
+        showConfirm("Xóa tài khoản", `Bạn có chắc muốn xóa tài khoản "${m.fullname}"?`, async () => {
+          if (isCloudActive && db) {
+            await db.collection("kpi_members").doc(memberId).delete();
+          }
+          showCustomToast("Đã xóa tài khoản!", "info");
+        });
+      }
+
+      /* =========================================================================
+       * 8. IDLE AUTO-LOGOUT & ADMIN CONFIG ACTIONS
+       * ========================================================================= */
+      function resetIdleTimer() {
+        const mode = state.settings.autoOff || "never";
+        const label = document.getElementById("idle-timer");
+        if (idleIntervalId) clearInterval(idleIntervalId);
+
+        if (mode === "never") {
+          if (label) label.innerHTML = `<i class="fa-solid fa-hourglass-half"></i> Tự tắt: Không cài`;
+          return;
+        }
+        idleSecondsLeft = mode === "15m" ? 15 * 60 : mode === "30m" ? 30 * 60 : 60 * 60;
+        idleIntervalId = setInterval(() => {
+          if (!state.currentUser) return;
+          idleSecondsLeft--;
+          const mins = Math.floor(idleSecondsLeft / 60);
+          const secs = idleSecondsLeft % 60;
+          if (label) {
+            label.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-500"></i> ${mins}:${String(secs).padStart(2, "0")}`;
+          }
+          if (idleSecondsLeft <= 0) {
+            clearInterval(idleIntervalId);
+            logout();
+            showCustomToast("Phiên làm việc đã tự động đăng xuất do không hoạt động.", "warning");
+          }
+        }, 1000);
+      }
+
+      ["click", "keydown", "mousemove", "touchstart"].forEach((evt) => {
+        document.addEventListener(evt, () => {
+          if (state.currentUser && state.settings.autoOff !== "never") {
+            const mode = state.settings.autoOff;
+            idleSecondsLeft = mode === "15m" ? 15 * 60 : mode === "30m" ? 30 * 60 : 60 * 60;
+          }
+        });
+      });
+
+      async function updateSystemSettings() {
+        state.settings.autoOff = document.getElementById("admin-auto-off").value;
+        state.settings.notifyOnSubmit = document.getElementById("admin-notify-on-submit").value;
+        state.settings.visibleTabs = {
+          kpi: document.getElementById("perm-kpi").checked,
+          forms: document.getElementById("perm-forms").checked,
+        };
+        await saveConfigDoc();
+        resetIdleTimer();
+        showCustomToast("Đã lưu cấu hình hệ thống!", "success");
+      }
+
+      async function pauseApplication() {
+        state.settings.systemPause = !state.settings.systemPause;
+        await saveConfigDoc();
+        applyRoleAndSettingsPermissions();
+        showCustomToast(
+          state.settings.systemPause
+            ? "Đã TẠM DỪNG ứng dụng đối với nhân viên!"
+            : "Đã MỞ LẠI hoạt động bình thường!",
+          "warning"
+        );
+      }
+
+      function updateStorageStatsUI() {
+        const el = document.getElementById("storage-health-stats");
+        if (!el) return;
+        el.innerHTML = `
+          <span>Công việc: <strong>${state.tasks.length}</strong></span>
+          <span>Tồn đọng: <strong>${state.backlogs.length}</strong></span>
+          <span>Ảnh Cloud: <strong>${state.mediaCount}</strong></span>
+          <span>Form nộp: <strong>${state.formSubmissions.length}</strong></span>
+        `;
+      }
+
+      async function freeUpSystemMemory() {
+        showConfirm(
+          "Giải phóng bộ nhớ ứng dụng",
+          "Hệ thống sẽ dọn dẹp bộ nhớ đệm trình duyệt, các thông báo cũ và các ảnh rác không còn gắn với công việc/form nào. Dữ liệu đang dùng được giữ nguyên.",
+          async () => {
+            await LocalMediaCache.clear();
+            if (isCloudActive && db) {
+              // Gather all active photoIds
+              const activePhotoIds = new Set();
+              state.tasks.forEach((t) => (t.photoIds || []).forEach((id) => activePhotoIds.add(id)));
+              state.backlogs.forEach((b) => (b.photoIds || []).forEach((id) => activePhotoIds.add(id)));
+              state.formSubmissions.forEach((f) => (f.photoIds || []).forEach((id) => activePhotoIds.add(id)));
+
+              const mediaSnap = await db.collection("kpi_media").get();
+              let deletedCount = 0;
+              const batch = db.batch();
+              mediaSnap.forEach((doc) => {
+                if (!activePhotoIds.has(doc.id)) {
+                  batch.delete(doc.ref);
+                  deletedCount++;
+                }
+              });
+              if (deletedCount > 0) await batch.commit();
+              showCustomToast(`Đã giải phóng bộ nhớ & dọn ${deletedCount} ảnh dư thừa!`, "success");
+            } else {
+              showCustomToast("Đã dọn sạch bộ nhớ đệm cục bộ!", "success");
+            }
+          }
+        );
+      }
+
+      function backupSystem() {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          weeks: state.weeks,
+          settings: state.settings,
+          members: state.members,
+          tasks: state.tasks,
+          backlogs: state.backlogs,
+          templates: state.templates,
+          folders: state.folders,
+          formSubmissions: state.formSubmissions,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `Backup_KPI_V3_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        showCustomToast("Đã tải file sao lưu JSON!", "success");
+      }
+
+      function restoreBackup(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            const data = JSON.parse(e.target.result);
+            if (!isCloudActive || !db) return;
+            const batch = db.batch();
+            (data.members || []).forEach((m) => batch.set(db.collection("kpi_members").doc(String(m.id)), m, { merge: true }));
+            (data.tasks || []).forEach((t) => batch.set(db.collection("kpi_tasks").doc(String(t.id)), t, { merge: true }));
+            (data.backlogs || []).forEach((b) => batch.set(db.collection("kpi_backlogs").doc(String(b.id)), b, { merge: true }));
+            (data.templates || []).forEach((tm) => batch.set(db.collection("kpi_templates").doc(String(tm.id)), tm, { merge: true }));
+            batch.set(
+              db.collection("system_kpi_v28").doc("config"),
+              { weeks: data.weeks || state.weeks, settings: data.settings || state.settings },
+              { merge: true }
+            );
+            await batch.commit();
+            showCustomToast("Khôi phục dữ liệu lên Cloud thành công!", "success");
+          } catch (err) {
+            showCustomToast("File sao lưu không hợp lệ!", "error");
+          }
+          input.value = "";
+        };
+        reader.readAsText(file);
+      }
+
+      function resetApplicationStorage() {
+        showConfirm(
+          "Khôi phục gốc hệ thống",
+          "CẢNH BÁO: Thao tác này sẽ xóa toàn bộ công việc, tồn đọng và đưa danh sách thành viên về mặc định!",
+          async () => {
+            if (isCloudActive && db) {
+              const collections = ["kpi_tasks", "kpi_backlogs", "kpi_media", "kpi_notifications"];
+              for (const col of collections) {
+                const snap = await db.collection(col).get();
+                const batch = db.batch();
+                snap.forEach((d) => batch.delete(d.ref));
+                await batch.commit();
+              }
+              const memBatch = db.batch();
+              defaultMembers.forEach((m) => memBatch.set(db.collection("kpi_members").doc(m.id), m));
+              await memBatch.commit();
+            }
+            await LocalMediaCache.clear();
+            showCustomToast("Đã khôi phục dữ liệu gốc!", "info");
+          }
+        );
+      }
+
+      /* Admin Notification Bell */
+      function renderAdminNotifications() {
+        const badge = document.getElementById("admin-bell-badge");
+        const listEl = document.getElementById("admin-bell-list");
+        if (!badge || !listEl) return;
+
+        const unread = state.adminNotifications.filter((n) => !n.read);
+        if (unread.length > 0) {
+          badge.innerText = unread.length;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+
+        if (state.adminNotifications.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">Chưa có thông báo mới.</div>`;
+          return;
+        }
+        listEl.innerHTML = "";
+        state.adminNotifications.forEach((n) => {
+          const item = document.createElement("div");
+          item.className = `p-2 rounded-xl text-[11px] border ${n.read ? "bg-slate-50 border-slate-100" : "bg-blue-50 border-blue-200 font-bold"}`;
+          item.innerHTML = `
+            <div class="text-slate-800">${n.message}</div>
+            <div class="text-[9px] text-slate-400 mt-0.5">${n.timeStr || ""}</div>
+          `;
+          listEl.appendChild(item);
+        });
+      }
+
+      function toggleAdminNotificationDropdown(e) {
+        e.stopPropagation();
+        document.getElementById("admin-bell-dropdown").classList.toggle("hidden");
+      }
+
+      async function markAllNotificationsRead(e) {
+        e.stopPropagation();
+        if (!isCloudActive || !db) return;
+        const batch = db.batch();
+        state.adminNotifications
+          .filter((n) => !n.read)
+          .forEach((n) => batch.update(db.collection("kpi_notifications").doc(n.id), { read: true }));
+        await batch.commit();
+      }
+
+      /* =========================================================================
+       * 9. WEEKLY PLAN (PHÂN CÔNG VIỆC - ATOMIC FIELD UPDATES & ROWSPAN)
+       * ========================================================================= */
+      function setupWeeklyFilters() {
+        const select = document.getElementById("week-filter");
+        if (!select) return;
+        select.innerHTML = "";
+        state.weeks.forEach((w) => {
+          select.innerHTML += `<option value="${w}" ${w === activeWeekFilterVal ? "selected" : ""}>${w}</option>`;
+        });
+      }
+
+      function changeActiveWeekFilter() {
+        const select = document.getElementById("week-filter");
+        if (select) {
+          activeWeekFilterVal = select.value;
+          renderWeeklyPlanTable();
+        }
+      }
+
+      function createNewNextWeek() {
+        const nextNum = state.weeks.length + 23;
+        const nextWeekName = `Tuần ${nextNum} (Kế tiếp)`;
+        state.weeks.push(nextWeekName);
+        activeWeekFilterVal = nextWeekName;
+        saveConfigDoc();
+        setupWeeklyFilters();
+        renderWeeklyPlanTable();
+        showCustomToast(`Đã tạo ${nextWeekName}!`, "success");
+      }
+
+      function deleteCurrentWeek() {
+        if (state.currentUser?.role !== "Admin") return;
+        showConfirm("Xác nhận xóa tuần", `Bạn có chắc muốn xóa "${activeWeekFilterVal}" và toàn bộ công việc trong tuần này?`, async () => {
+          const toDelete = state.tasks.filter((t) => t.weekNum === activeWeekFilterVal);
+          state.weeks = state.weeks.filter((w) => w !== activeWeekFilterVal);
+          if (state.weeks.length === 0) state.weeks = ["Tuần 23 (Mặc định)"];
+          activeWeekFilterVal = state.weeks[0];
+
+          if (isCloudActive && db) {
+            const batch = db.batch();
+            toDelete.forEach((t) => batch.delete(db.collection("kpi_tasks").doc(t.id)));
+            await batch.commit();
+          }
+          await saveConfigDoc();
+          setupWeeklyFilters();
+          renderWeeklyPlanTable();
+          showCustomToast("Đã xóa tuần làm việc!", "info");
+        });
+      }
+
+      async function addNewWeeklyTaskRow(customDate = null) {
+        const weekTasks = state.tasks
+          .filter((t) => t.weekNum === activeWeekFilterVal && !t.hidden)
+          .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        const lastTask = weekTasks[weekTasks.length - 1];
+        const targetDate = customDate || (lastTask ? lastTask.date : new Date().toISOString().slice(0, 10));
+
+        const newId = "task_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const newTask = {
+          id: newId,
+          weekNum: activeWeekFilterVal,
+          date: targetDate,
+          shift: "Ca A",
+          group: "Bảo trì",
+          area: "",
+          content: "",
+          photoIds: [],
+          formTemplateId: "",
+          assignees: [],
+          progress: "Đang làm",
+          note: "",
+          hidden: false,
+          createdAt: Date.now(),
+          createdBy: state.currentUser ? state.currentUser.fullname : "",
+        };
+
+        if (isCloudActive && db) {
+          // Atomic document creation -> NEVER overwrites other users' tasks!
+          await db.collection("kpi_tasks").doc(newId).set(newTask);
+        } else {
+          state.tasks.push(newTask);
+          renderWeeklyPlanTable();
+        }
+      }
+
+      async function addNewNextDayTaskRow() {
+        const weekTasks = state.tasks
+          .filter((t) => t.weekNum === activeWeekFilterVal && !t.hidden)
+          .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        let nextDateStr = new Date().toISOString().slice(0, 10);
+        if (weekTasks.length > 0 && weekTasks[weekTasks.length - 1].date) {
+          const d = new Date(weekTasks[weekTasks.length - 1].date);
+          d.setDate(d.getDate() + 1);
+          nextDateStr = d.toISOString().slice(0, 10);
+        }
+        await addNewWeeklyTaskRow(nextDateStr);
+      }
+
+      // Atomic field-level update for a single task (prevents concurrent overwrite!)
+      async function updateTaskField(taskId, field, value) {
+        const task = state.tasks.find((t) => t.id === taskId);
+        if (task) task[field] = value;
+
+        if (isCloudActive && db) {
+          await db
+            .collection("kpi_tasks")
+            .doc(taskId)
+            .update({
+              [field]: value,
+              updatedAt: Date.now(),
+              updatedBy: state.currentUser ? state.currentUser.fullname : "",
+            });
+        }
+
+        // Auto-sync to Backlogs when progress is "Bàn giao" or "Làm lại"
+        if (field === "progress" && (value === "Bàn giao" || value === "Làm lại") && task) {
+          const backlogId = "bl_from_" + taskId;
+          const backlogDoc = {
+            id: backlogId,
+            sourceTaskId: taskId,
+            date: task.date || new Date().toISOString().slice(0, 10),
+            group: task.group || "Bảo trì",
+            area: task.area || "",
+            content: task.content || "(Chưa nhập nội dung)",
+            photoIds: task.photoIds || [],
+            oldAssignees: task.assignees || [],
+            oldProgress: value,
+            note: task.note || `Tự động chuyển từ ${task.shift || "Ca"}`,
+            createdAt: Date.now(),
+          };
+          if (isCloudActive && db) {
+            await db.collection("kpi_backlogs").doc(backlogId).set(backlogDoc, { merge: true });
+          }
+          showCustomToast(`Đã tự động ghi nhận vào mục Tồn Đọng (${value})!`, "warning");
+        }
+
+        if (field === "progress" || field === "assignees") {
+          renderKpiDashboard();
+        }
+      }
+
+      async function toggleTaskAssignee(taskId, memberFullname, isChecked) {
+        if (!isCloudActive || !db) return;
+        const FieldValue = firebase.firestore.FieldValue;
+        await db
+          .collection("kpi_tasks")
+          .doc(taskId)
+          .update({
+            assignees: isChecked ? FieldValue.arrayUnion(memberFullname) : FieldValue.arrayRemove(memberFullname),
+          });
+      }
+
+      async function uploadTaskPhotos(taskId, fileList) {
+        if (!fileList || fileList.length === 0) return;
+        showCustomToast(`Đang nén & tải lên ${fileList.length} ảnh...`, "info");
+        const uploadedIds = [];
+        for (const file of Array.from(fileList)) {
+          const pid = await uploadMediaToCloud(file, "task", taskId);
+          if (pid) uploadedIds.push(pid);
+        }
+        if (uploadedIds.length > 0 && isCloudActive && db) {
+          // Atomic arrayUnion ensures simultaneous photo uploads NEVER overwrite each other!
+          await db
+            .collection("kpi_tasks")
+            .doc(taskId)
+            .update({
+              photoIds: firebase.firestore.FieldValue.arrayUnion(...uploadedIds),
+            });
+          showCustomToast(`Đã lưu an toàn ${uploadedIds.length} ảnh lên Cloud!`, "success");
+        }
+      }
+
+      function renderWeeklyPlanTable() {
+        const body = document.getElementById("weekly-plan-table-body");
+        if (!body) return;
+        body.innerHTML = "";
+
+        const hiddenCount = state.tasks.filter((t) => t.weekNum === activeWeekFilterVal && t.hidden).length;
+        const hiddenBadge = document.getElementById("hidden-tasks-count");
+        if (hiddenBadge) hiddenBadge.innerText = hiddenCount;
+
+        const filteredTasks = state.tasks
+          .filter((t) => t.weekNum === activeWeekFilterVal && !t.hidden)
+          .sort((a, b) => {
+            const cmpDate = (a.date || "").localeCompare(b.date || "");
+            if (cmpDate !== 0) return cmpDate;
+            return (a.shift || "").localeCompare(b.shift || "");
+          });
+
+        if (filteredTasks.length === 0) {
+          body.innerHTML = `<tr><td colspan="11" class="p-8 text-center text-slate-400 font-semibold text-xs">Chưa có công việc nào trong ${activeWeekFilterVal}. Nhấn "Thêm dòng công việc" để bắt đầu.</td></tr>`;
+          return;
+        }
+
+        // Pre-calculate rowspan for identical consecutive dates
+        const dateRowspans = new Array(filteredTasks.length).fill(1);
+        for (let i = 0; i < filteredTasks.length; i++) {
+          if (i > 0 && filteredTasks[i].date === filteredTasks[i - 1].date) {
+            dateRowspans[i] = 0; // merged into previous
+          } else {
+            let span = 1;
+            while (i + span < filteredTasks.length && filteredTasks[i + span].date === filteredTasks[i].date) {
+              span++;
+            }
+            dateRowspans[i] = span;
+          }
+        }
+
+        const isAdmin = state.currentUser?.role === "Admin";
+
+        filteredTasks.forEach((task, idx) => {
+          const shiftClass =
+            task.shift === "Ca A"
+              ? "shift-row-a"
+              : task.shift === "Ca B"
+              ? "shift-row-b"
+              : task.shift === "Ca C"
+              ? "shift-row-c"
+              : "shift-row-n";
+
+          const isNewDay = idx > 0 && filteredTasks[idx].date !== filteredTasks[idx - 1].date;
+          const tr = document.createElement("tr");
+          tr.className = `${shiftClass} ${isNewDay ? "shift-separator" : ""} transition text-xs`;
+
+          const photoCount = (task.photoIds || []).length;
+          const assigneesList = task.assignees || [];
+
+          let dateCellHtml = "";
+          if (dateRowspans[idx] > 0) {
+            dateCellHtml = `
+              <td rowspan="${dateRowspans[idx]}" class="p-2 text-center font-extrabold bg-white align-middle">
+                <input type="date" value="${task.date || ""}" onchange="updateTaskField('${task.id}', 'date', this.value)" class="w-full text-center font-bold text-slate-800 bg-transparent border border-slate-200 rounded-lg p-1 text-[11px]" />
+              </td>
+            `;
+          }
+
+          const progressBg =
+            task.progress === "Xong"
+              ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+              : task.progress === "Đang làm"
+              ? "bg-blue-100 text-blue-800 border-blue-300"
+              : task.progress === "Làm lại"
+              ? "bg-amber-100 text-amber-800 border-amber-300"
+              : "bg-rose-100 text-rose-800 border-rose-300";
+
+          tr.innerHTML = `
+            ${dateCellHtml}
+            <td class="p-2 text-center">
+              <select onchange="updateTaskField('${task.id}', 'shift', this.value); renderWeeklyPlanTable();" class="w-full p-1.5 border rounded-lg font-extrabold text-[11px] bg-white/80">
+                <option value="Ca A" ${task.shift === "Ca A" ? "selected" : ""}>🔴 Ca A</option>
+                <option value="Ca B" ${task.shift === "Ca B" ? "selected" : ""}>🟡 Ca B</option>
+                <option value="Ca C" ${task.shift === "Ca C" ? "selected" : ""}>🟢 Ca C</option>
+                <option value="Ca N" ${task.shift === "Ca N" ? "selected" : ""}>🟣 Ca N</option>
+              </select>
+            </td>
+            <td class="p-2">
+              <select onchange="updateTaskField('${task.id}', 'group', this.value)" class="w-full p-1.5 border rounded-lg font-bold text-[11px] bg-white/80">
+                <option value="Bảo trì" ${task.group === "Bảo trì" ? "selected" : ""}>Bảo trì</option>
+                <option value="Vận hành" ${task.group === "Vận hành" ? "selected" : ""}>Vận hành</option>
+                <option value="Carpenter" ${task.group === "Carpenter" ? "selected" : ""}>Carpenter</option>
+              </select>
+            </td>
+            <td class="p-2">
+              <input type="text" value="${escapeHtml(task.area || "")}" placeholder="Khu vực..." onchange="updateTaskField('${task.id}', 'area', this.value)" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white/80 font-semibold text-slate-700" />
+            </td>
+            <td class="p-2">
+              <textarea rows="2" placeholder="Nhập nội dung công việc..." onchange="updateTaskField('${task.id}', 'content', this.value)" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white/90 font-bold text-slate-800">${escapeHtml(task.content || "")}</textarea>
+            </td>
+            <td class="p-2 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <label class="bg-white hover:bg-blue-50 border border-slate-300 px-2 py-1.5 rounded-lg cursor-pointer text-blue-600 font-bold text-[11px]" title="Tải thêm nhiều ảnh">
+                  <i class="fa-solid fa-camera"></i>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="uploadTaskPhotos('${task.id}', this.files); this.value='';" />
+                </label>
+                <button onclick="openPhotoGallery('task', '${task.id}')" class="px-2 py-1.5 rounded-lg text-[11px] font-extrabold ${
+                  photoCount > 0 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-500"
+                }">
+                  ${photoCount} ảnh
+                </button>
+              </div>
+            </td>
+            <td class="p-2 text-center space-y-1">
+              <select onchange="updateTaskField('${task.id}', 'formTemplateId', this.value)" class="w-full p-1 border rounded-lg text-[10px] font-bold bg-white">
+                <option value="">-- Không gắn form --</option>
+                ${state.templates
+                  .map((tm) => `<option value="${tm.id}" ${task.formTemplateId === tm.id ? "selected" : ""}>${tm.name}</option>`)
+                  .join("")}
+              </select>
+              ${
+                task.formTemplateId
+                  ? `<button onclick="openFillFormModal('${task.formTemplateId}', '${task.id}')" class="w-full py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold"><i class="fa-solid fa-file-pen mr-1"></i>Điền Form</button>`
+                  : ""
+              }
+            </td>
+            <td class="p-2 relative">
+              <div class="group relative">
+                <button type="button" onclick="this.nextElementSibling.classList.toggle('hidden')" class="w-full text-left p-1.5 border rounded-lg bg-white/90 text-[11px] font-bold text-slate-700 flex justify-between items-center">
+                  <span class="truncate">${assigneesList.length > 0 ? assigneesList.join(", ") : "-- Chọn người làm --"}</span>
+                  <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 ml-1"></i>
+                </button>
+                <div class="hidden absolute left-0 mt-1 w-56 bg-white border border-slate-300 shadow-xl rounded-xl p-2 z-30 max-h-48 overflow-y-auto space-y-1">
+                  ${state.members
+                    .filter((m) => m.user !== "admin")
+                    .map(
+                      (m) => `
+                    <label class="flex items-center gap-2 p-1 hover:bg-slate-100 rounded cursor-pointer text-[11px] font-semibold">
+                      <input type="checkbox" ${assigneesList.includes(m.fullname) ? "checked" : ""} onchange="toggleTaskAssignee('${task.id}', '${escapeHtml(m.fullname)}', this.checked)" />
+                      <span>${m.fullname} <span class="text-[9px] text-slate-400">(${m.title})</span></span>
+                    </label>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>
+            </td>
+            <td class="p-2 text-center">
+              <select onchange="updateTaskField('${task.id}', 'progress', this.value)" class="w-full p-1.5 border rounded-lg font-extrabold text-[11px] ${progressBg}">
+                <option value="Xong" ${task.progress === "Xong" ? "selected" : ""}>✅ Xong (10đ)</option>
+                <option value="Đang làm" ${task.progress === "Đang làm" ? "selected" : ""}>⏳ Đang làm (5đ)</option>
+                <option value="Làm lại" ${task.progress === "Làm lại" ? "selected" : ""}>🔄 Làm lại (2đ)</option>
+                <option value="Bàn giao" ${task.progress === "Bàn giao" ? "selected" : ""}>📤 Bàn giao (0đ)</option>
+              </select>
+            </td>
+            <td class="p-2">
+              <textarea rows="2" placeholder="Ghi chú..." onchange="updateTaskField('${task.id}', 'note', this.value)" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white/80 text-[11px]">${escapeHtml(task.note || "")}</textarea>
+            </td>
+            <td class="p-2 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="updateTaskField('${task.id}', 'hidden', true)" title="Ẩn dòng việc" class="p-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg">
+                  <i class="fa-solid fa-eye-slash"></i>
+                </button>
+                ${
+                  isAdmin
+                    ? `<button onclick="deleteTaskRow('${task.id}')" title="Xóa vĩnh viễn (Admin)" class="p-1.5 bg-rose-100 hover:bg-rose-200 text-rose-600 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>`
+                    : ""
+                }
+              </div>
+            </td>
+          `;
+          body.appendChild(tr);
+        });
+      }
+
+      function renderHiddenTasksTable() {
+        const body = document.getElementById("hidden-tasks-body");
+        if (!body) return;
+        const hiddenTasks = state.tasks.filter((t) => t.weekNum === activeWeekFilterVal && t.hidden);
+        if (hiddenTasks.length === 0) {
+          body.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Không có công việc nào đang ẩn.</td></tr>`;
+          return;
+        }
+        body.innerHTML = hiddenTasks
+          .map(
+            (t) => `
+          <tr class="border-b">
+            <td class="p-2">${t.date || "-"}</td>
+            <td class="p-2">${t.shift || "-"}</td>
+            <td class="p-2">${t.group || "-"}</td>
+            <td class="p-2 font-bold">${escapeHtml(t.content || "")}</td>
+            <td class="p-2 text-center">
+              <button onclick="updateTaskField('${t.id}', 'hidden', false)" class="px-2.5 py-1 bg-blue-600 text-white rounded-lg font-bold">Hiện lại</button>
+            </td>
+          </tr>
+        `
+          )
+          .join("");
+      }
+
+      function deleteTaskRow(taskId) {
+        showConfirm("Xóa công việc", "Bạn có chắc chắn muốn xóa dòng công việc này?", async () => {
+          if (isCloudActive && db) {
+            await db.collection("kpi_tasks").doc(taskId).delete();
+          }
+          showCustomToast("Đã xóa dòng công việc!", "info");
+        });
+      }
+
+      /* =========================================================================
+       * 10. BACKLOGS (CÔNG VIỆC TỒN ĐỌNG / PHÁT SINH & PHÂN VIỆC LẠI)
+       * ========================================================================= */
+      async function createNewBacklogRow() {
+        const newId = "bl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const item = {
+          id: newId,
+          date: new Date().toISOString().slice(0, 10),
+          group: "Bảo trì",
+          area: "",
+          content: "",
+          photoIds: [],
+          oldAssignees: state.currentUser ? [state.currentUser.fullname] : [],
+          oldProgress: "Bàn giao",
+          note: "",
+          createdAt: Date.now(),
+        };
+        if (isCloudActive && db) {
+          await db.collection("kpi_backlogs").doc(newId).set(item);
+        }
+      }
+
+      async function updateBacklogField(id, field, value) {
+        if (isCloudActive && db) {
+          await db.collection("kpi_backlogs").doc(id).update({ [field]: value, updatedAt: Date.now() });
+        }
+      }
+
+      async function uploadBacklogPhotos(id, fileList) {
+        if (!fileList || fileList.length === 0) return;
+        showCustomToast(`Đang tải ${fileList.length} ảnh tồn đọng...`, "info");
+        const uploadedIds = [];
+        for (const file of Array.from(fileList)) {
+          const pid = await uploadMediaToCloud(file, "backlog", id);
+          if (pid) uploadedIds.push(pid);
+        }
+        if (uploadedIds.length > 0 && isCloudActive && db) {
+          await db
+            .collection("kpi_backlogs")
+            .doc(id)
+            .update({
+              photoIds: firebase.firestore.FieldValue.arrayUnion(...uploadedIds),
+            });
+          showCustomToast(`Đã lưu ${uploadedIds.length} ảnh tồn đọng!`, "success");
+        }
+      }
+
+      function renderBacklogsTable() {
+        const body = document.getElementById("backlogs-table-body");
+        if (!body) return;
+        body.innerHTML = "";
+
+        if (state.backlogs.length === 0) {
+          body.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-slate-400 font-semibold text-xs">Không có công việc tồn đọng / phát sinh nào.</td></tr>`;
+          return;
+        }
+
+        const isAdmin = state.currentUser?.role === "Admin";
+
+        state.backlogs.forEach((item) => {
+          const photoCount = (item.photoIds || []).length;
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-slate-50 transition text-xs border-b border-slate-200";
+          tr.innerHTML = `
+            <td class="p-2 text-center">
+              <input type="date" value="${item.date || ""}" onchange="updateBacklogField('${item.id}', 'date', this.value)" class="w-full p-1 border rounded-lg text-[11px] font-bold" />
+            </td>
+            <td class="p-2">
+              <select onchange="updateBacklogField('${item.id}', 'group', this.value)" class="w-full p-1.5 border rounded-lg font-bold text-[11px]">
+                <option value="Bảo trì" ${item.group === "Bảo trì" ? "selected" : ""}>Bảo trì</option>
+                <option value="Vận hành" ${item.group === "Vận hành" ? "selected" : ""}>Vận hành</option>
+                <option value="Carpenter" ${item.group === "Carpenter" ? "selected" : ""}>Carpenter</option>
+              </select>
+            </td>
+            <td class="p-2">
+              <input type="text" value="${escapeHtml(item.area || "")}" onchange="updateBacklogField('${item.id}', 'area', this.value)" class="w-full p-1.5 border rounded-lg font-semibold" placeholder="Khu vực..." />
+            </td>
+            <td class="p-2">
+              <textarea rows="2" onchange="updateBacklogField('${item.id}', 'content', this.value)" class="w-full p-1.5 border rounded-lg font-bold">${escapeHtml(item.content || "")}</textarea>
+            </td>
+            <td class="p-2 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <label class="bg-slate-100 hover:bg-blue-50 border p-1.5 rounded-lg cursor-pointer text-blue-600">
+                  <i class="fa-solid fa-camera"></i>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="uploadBacklogPhotos('${item.id}', this.files); this.value='';" />
+                </label>
+                <button onclick="openPhotoGallery('backlog', '${item.id}')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold ${
+                  photoCount > 0 ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
+                }">${photoCount} ảnh</button>
+              </div>
+            </td>
+            <td class="p-2 font-semibold text-slate-700">${(item.oldAssignees || []).join(", ") || "-"}</td>
+            <td class="p-2 text-center">
+              <span class="px-2 py-1 rounded-full text-[10px] font-extrabold ${
+                item.oldProgress === "Làm lại" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"
+              }">${item.oldProgress || "Bàn giao"}</span>
+            </td>
+            <td class="p-2 text-center">
+              <button onclick="openReassignBacklogModal('${item.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-[11px] shadow-sm">
+                <i class="fa-solid fa-share mr-1"></i>Phân việc vào ca
+              </button>
+            </td>
+            <td class="p-2">
+              <input type="text" value="${escapeHtml(item.note || "")}" onchange="updateBacklogField('${item.id}', 'note', this.value)" class="w-full p-1.5 border rounded-lg text-[11px]" placeholder="Ghi chú..." />
+            </td>
+            <td class="p-2 text-center">
+              ${
+                isAdmin || true
+                  ? `<button onclick="deleteBacklogRow('${item.id}')" class="text-rose-600 hover:text-rose-800 p-1.5"><i class="fa-solid fa-trash-can"></i></button>`
+                  : ""
+              }
+            </td>
+          `;
+          body.appendChild(tr);
+        });
+      }
+
+      function deleteBacklogRow(id) {
+        showConfirm("Xóa tồn đọng", "Bạn có chắc muốn xóa dòng tồn đọng này?", async () => {
+          if (isCloudActive && db) {
+            await db.collection("kpi_backlogs").doc(id).delete();
+          }
+          showCustomToast("Đã xóa mục tồn đọng!", "info");
+        });
+      }
+
+      function openReassignBacklogModal(backlogId) {
+        const item = state.backlogs.find((b) => b.id === backlogId);
+        if (!item) return;
+        document.getElementById("reassign-backlog-id").value = backlogId;
+        document.getElementById("reassign-backlog-preview").innerText = `Nội dung: ${item.content} (${item.area || "Chưa rõ khu vực"})`;
+        document.getElementById("reassign-date").value = new Date().toISOString().slice(0, 10);
+
+        const weekSel = document.getElementById("reassign-week");
+        weekSel.innerHTML = state.weeks.map((w) => `<option value="${w}" ${w === activeWeekFilterVal ? "selected" : ""}>${w}</option>`).join("");
+
+        const memSel = document.getElementById("reassign-members");
+        memSel.innerHTML = state.members
+          .filter((m) => m.user !== "admin")
+          .map((m) => `<option value="${m.fullname}">${m.fullname} (${m.title})</option>`)
+          .join("");
+
+        document.getElementById("reassign-backlog-modal").classList.remove("hidden");
+      }
+
+      async function confirmReassignBacklog() {
+        const backlogId = document.getElementById("reassign-backlog-id").value;
+        const item = state.backlogs.find((b) => b.id === backlogId);
+        if (!item) return;
+
+        const targetDate = document.getElementById("reassign-date").value;
+        const targetShift = document.getElementById("reassign-shift").value;
+        const targetWeek = document.getElementById("reassign-week").value;
+        const selectedMembers = Array.from(document.getElementById("reassign-members").selectedOptions).map((o) => o.value);
+
+        const newTaskId = "task_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const newTask = {
+          id: newTaskId,
+          weekNum: targetWeek,
+          date: targetDate,
+          shift: targetShift,
+          group: item.group || "Bảo trì",
+          area: item.area || "",
+          content: item.content || "",
+          photoIds: item.photoIds || [],
+          formTemplateId: "",
+          assignees: selectedMembers,
+          progress: "Đang làm",
+          note: `[Phân lại từ tồn đọng] ${item.note || ""}`,
+          hidden: false,
+          createdAt: Date.now(),
+        };
+
+        if (isCloudActive && db) {
+          const batch = db.batch();
+          batch.set(db.collection("kpi_tasks").doc(newTaskId), newTask);
+          // Automatically delete from Backlogs once reassigned per requirement!
+          batch.delete(db.collection("kpi_backlogs").doc(backlogId));
+          await batch.commit();
+        }
+
+        document.getElementById("reassign-backlog-modal").classList.add("hidden");
+        showCustomToast("Đã phân công lại vào Weekly Plan và tự động xóa khỏi Tồn đọng!", "success");
+      }
+
+      /* =========================================================================
+       * 11. PHOTO GALLERY MODAL (VIEW, ZOOM, ADD & DELETE CLOUD MEDIA)
+       * ========================================================================= */
+      let currentGalleryContext = { type: null, id: null };
+
+      async function openPhotoGallery(parentType, parentId) {
+        currentGalleryContext = { type: parentType, id: parentId };
+        const record =
+          parentType === "task"
+            ? state.tasks.find((t) => t.id === parentId)
+            : state.backlogs.find((b) => b.id === parentId);
+        const photoIds = record ? record.photoIds || [] : [];
+
+        document.getElementById("gallery-count-label").innerText = `${photoIds.length} hình ảnh`;
+        const grid = document.getElementById("gallery-modal-grid");
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải ảnh từ Cloud...</div>`;
+        document.getElementById("photo-gallery-modal").classList.remove("hidden");
+
+        if (photoIds.length === 0) {
+          grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">Chưa có hình ảnh nào. Nhấn "Thêm ảnh mới" bên dưới để tải lên.</div>`;
+          return;
+        }
+
+        grid.innerHTML = "";
+        for (const pid of photoIds) {
+          const url = await fetchMediaUrl(pid);
+          const card = document.createElement("div");
+          card.className = "relative group border rounded-2xl overflow-hidden bg-slate-100 aspect-square flex items-center justify-center";
+          if (url) {
+            card.innerHTML = `
+              <img src="${url}" class="w-full h-full object-cover cursor-pointer" onclick="window.open('${url}', '_blank')" />
+              <button onclick="deletePhotoFromParent('${pid}')" class="absolute top-2 right-2 bg-rose-600 text-white w-7 h-7 rounded-full text-xs shadow hover:bg-rose-700" title="Xóa ảnh">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            `;
+          } else {
+            card.innerHTML = `<span class="text-[10px] text-slate-400">Đang đồng bộ ảnh...</span>`;
+          }
+          grid.appendChild(card);
+        }
+      }
+
+      function closePhotoGallery() {
+        document.getElementById("photo-gallery-modal").classList.add("hidden");
+      }
+
+      async function handleGalleryAdditionalUpload(fileList) {
+        const { type, id } = currentGalleryContext;
+        if (!type || !id || !fileList || fileList.length === 0) return;
+        if (type === "task") {
+          await uploadTaskPhotos(id, fileList);
+        } else if (type === "backlog") {
+          await uploadBacklogPhotos(id, fileList);
+        }
+        setTimeout(() => openPhotoGallery(type, id), 400);
+      }
+
+      async function deletePhotoFromParent(photoId) {
+        const { type, id } = currentGalleryContext;
+        if (!type || !id || !isCloudActive || !db) return;
+        const col = type === "task" ? "kpi_tasks" : "kpi_backlogs";
+        await db
+          .collection(col)
+          .doc(id)
+          .update({
+            photoIds: firebase.firestore.FieldValue.arrayRemove(photoId),
+          });
+        await db.collection("kpi_media").doc(photoId).delete();
+        showCustomToast("Đã xóa hình ảnh!", "info");
+        setTimeout(() => openPhotoGallery(type, id), 300);
+      }
+
+      /* =========================================================================
+       * 12. MAINTENANCE FORMS, FOLDERS, BUILDER & ELECTRONIC SIGNATURES
+       * ========================================================================= */
+      function populateFolderDropdowns() {
+        const sysSelect = document.getElementById("new-template-system");
+        const fillSysSelect = document.getElementById("fill-form-system-select");
+        const allOptions = [
+          ...predefinedSystems.map((s) => `<option value="${s}">${s}</option>`),
+          ...state.folders.map((f) => `<option value="${f.name}">${f.parent !== "root" ? `↳ ${f.name} (${f.parent})` : f.name}</option>`),
+        ].join("");
+
+        if (sysSelect) sysSelect.innerHTML = allOptions;
+        if (fillSysSelect) fillSysSelect.innerHTML = allOptions;
+        updateTemplateStorageFolderOptions();
+      }
+
+      function updateTemplateStorageFolderOptions() {
+        const parentName = document.getElementById("new-template-system")?.value;
+        const childSel = document.getElementById("new-template-child-system");
+        if (!childSel) return;
+        const children = state.folders.filter((f) => f.parent === parentName);
+        childSel.innerHTML = `<option value="">-- Dùng thư mục cha (${parentName || ""}) --</option>`;
+        children.forEach((c) => {
+          childSel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+        });
+      }
+
+      function renderFolderTree() {
+        const container = document.getElementById("folders-tree-container");
+        if (!container) return;
+        container.innerHTML = "";
+
+        const rootFolders = [
+          ...predefinedSystems.map((name) => ({ name, parent: "root", isDefault: true })),
+          ...state.folders.filter((f) => f.parent === "root"),
+        ];
+
+        rootFolders.forEach((f) => {
+          const isSelected = state.currentFolder === f.name;
+          const div = document.createElement("div");
+          div.className = `p-2 rounded-xl text-xs font-bold cursor-pointer flex justify-between items-center ${
+            isSelected ? "bg-amber-100 text-amber-900" : "hover:bg-slate-100 text-slate-700"
+          }`;
+          div.innerHTML = `<span><i class="fa-solid fa-folder text-amber-500 mr-2"></i>${f.name}</span>`;
+          div.onclick = () => {
+            state.currentFolder = f.name;
+            document.getElementById("current-selected-folder-title").innerText = f.name;
+            renderFolderTree();
+            renderSubmittedFormsList();
+          };
+          container.appendChild(div);
+
+          // Render Sub-folders
+          const subs = state.folders.filter((sub) => sub.parent === f.name);
+          subs.forEach((sub) => {
+            const subSel = state.currentFolder === sub.name;
+            const subDiv = document.createElement("div");
+            subDiv.className = `ml-5 p-1.5 rounded-lg text-[11px] font-semibold cursor-pointer flex justify-between items-center ${
+              subSel ? "bg-blue-100 text-blue-900 font-bold" : "hover:bg-slate-100 text-slate-600"
+            }`;
+            subDiv.innerHTML = `<span><i class="fa-solid fa-folder-open text-blue-500 mr-1.5"></i>${sub.name}</span>`;
+            subDiv.onclick = () => {
+              state.currentFolder = sub.name;
+              document.getElementById("current-selected-folder-title").innerText = sub.name;
+              renderFolderTree();
+              renderSubmittedFormsList();
+            };
+            container.appendChild(subDiv);
+          });
+        });
+      }
+
+      async function createFolder(parent) {
+        const name = prompt("Nhập tên thư mục hệ thống mới:");
+        if (!name || !name.trim()) return;
+        const fid = "fld_" + Date.now();
+        if (isCloudActive && db) {
+          await db.collection("kpi_folders").doc(fid).set({ id: fid, name: name.trim(), parent });
+        }
+        showCustomToast(`Đã tạo thư mục "${name.trim()}"!`, "success");
+      }
+
+      async function createSubFolder() {
+        const parent = state.currentFolder || "Hệ điện";
+        const name = prompt(`Nhập tên thư mục con bên trong "${parent}":`);
+        if (!name || !name.trim()) return;
+        const fid = "fld_" + Date.now();
+        if (isCloudActive && db) {
+          await db.collection("kpi_folders").doc(fid).set({ id: fid, name: name.trim(), parent });
+        }
+        showCustomToast(`Đã tạo thư mục con "${name.trim()}"!`, "success");
+      }
+
+      /* Form Builder */
+      function addNewQuestionInput() {
+        const container = document.getElementById("new-template-questions");
+        if (!container) return;
+        const idx = container.children.length + 1;
+        const block = document.createElement("div");
+        block.className = "p-3 border rounded-2xl bg-slate-50 space-y-2 relative builder-q-item";
+        block.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="font-extrabold text-[11px] text-indigo-700">Bước kiểm tra #${idx}</span>
+            <button type="button" onclick="this.closest('.builder-q-item').remove()" class="text-rose-500 hover:text-rose-700 text-xs font-bold">
+              <i class="fa-solid fa-trash-can"></i> Xóa bước
+            </button>
+          </div>
+          <input type="text" class="q-title w-full p-2 border rounded-xl bg-white font-bold" placeholder="Nội dung hạng mục / câu hỏi kiểm tra..." />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" class="q-desc w-full p-2 border rounded-xl bg-white" placeholder="Hướng dẫn / Tiêu chuẩn kỹ thuật..." />
+            <select class="q-type w-full p-2 border rounded-xl bg-white font-bold">
+              <option value="option">Tùy chọn (YES / NO / N/A)</option>
+              <option value="passfail">Đánh giá (ĐẠT / KHÔNG ĐẠT)</option>
+              <option value="text">Nhập thông số đo / Ghi chú</option>
+            </select>
+          </div>
+        `;
+        container.appendChild(block);
+      }
+
+      async function saveFormTemplate() {
+        const name = document.getElementById("new-template-name").value.trim();
+        const system = document.getElementById("new-template-system").value;
+        const childSystem = document.getElementById("new-template-child-system").value;
+
+        if (!name) {
+          showCustomToast("Vui lòng nhập tên Form bảo trì!", "error");
+          return;
+        }
+
+        const qBlocks = document.querySelectorAll("#new-template-questions .builder-q-item");
+        const questions = [];
+        qBlocks.forEach((b) => {
+          const qTitle = b.querySelector(".q-title").value.trim();
+          const qDesc = b.querySelector(".q-desc").value.trim();
+          const qType = b.querySelector(".q-type").value;
+          if (qTitle) {
+            questions.push({
+              question: qTitle,
+              description: qDesc,
+              type: qType,
+              options: qType === "passfail" ? ["ĐẠT", "KHÔNG ĐẠT", "N/A"] : ["YES", "NO", "N/A"],
+            });
+          }
+        });
+
+        if (questions.length === 0) {
+          showCustomToast("Vui lòng thêm ít nhất 1 bước kiểm tra!", "error");
+          return;
+        }
+
+        const tid = "tmpl_" + Date.now();
+        const tmpl = {
+          id: tid,
+          name,
+          system: childSystem || system,
+          parentSystem: system,
+          questions,
+          createdAt: Date.now(),
+        };
+
+        if (isCloudActive && db) {
+          await db.collection("kpi_templates").doc(tid).set(tmpl);
+        }
+        document.getElementById("new-template-name").value = "";
+        document.getElementById("new-template-questions").innerHTML = "";
+        addNewQuestionInput();
+        showCustomToast(`Đã tạo biểu mẫu "${name}" thành công!`, "success");
+      }
+
+      function renderTemplatesLibrary() {
+        const container = document.getElementById("templates-list");
+        if (!container) return;
+        container.innerHTML = "";
+        state.templates.forEach((tm) => {
+          const div = document.createElement("div");
+          div.className = "p-3 border rounded-2xl bg-slate-50 flex justify-between items-center gap-2";
+          div.innerHTML = `
+            <div>
+              <div class="font-extrabold text-slate-800 text-xs">${tm.name}</div>
+              <div class="text-[10px] text-slate-500">Thư mục: <strong>${tm.system}</strong> • ${(tm.questions || []).length} hạng mục</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openFillFormModal('${tm.id}')" class="px-2.5 py-1.5 bg-indigo-600 text-white rounded-xl text-[11px] font-bold">Điền</button>
+              <button onclick="deleteTemplate('${tm.id}')" class="p-1.5 bg-rose-100 text-rose-600 rounded-xl text-xs" title="Xóa mẫu"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          `;
+          container.appendChild(div);
+        });
+      }
+
+      function deleteTemplate(tid) {
+        showConfirm("Xóa biểu mẫu", "Bạn có chắc muốn xóa biểu mẫu này?", async () => {
+          if (isCloudActive && db) {
+            await db.collection("kpi_templates").doc(tid).delete();
+          }
+          showCustomToast("Đã xóa biểu mẫu!", "info");
+        });
+      }
+
+      function populateFormTemplateDropdowns() {
+        const sel = document.getElementById("fill-form-template-select");
+        if (!sel) return;
+        sel.innerHTML = state.templates.map((t) => `<option value="${t.id}">${t.name} (${t.system})</option>`).join("");
+      }
+
+      /* Fill & View Maintenance Form Modal + Electronic Signatures */
+      let currentFormDraftPhotoIds = [];
+      let viewingSubmissionId = null;
+
+      function initSignaturePad(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#0f172a";
+        let drawing = false;
+
+        const getPos = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+          return {
+            x: (clientX - rect.left) * (canvas.width / rect.width),
+            y: (clientY - rect.top) * (canvas.height / rect.height),
+          };
+        };
+
+        const start = (e) => {
+          if (viewingSubmissionId) return;
+          drawing = true;
+          const pos = getPos(e);
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y);
+        };
+        const move = (e) => {
+          if (!drawing || viewingSubmissionId) return;
+          e.preventDefault();
+          const pos = getPos(e);
+          ctx.lineTo(pos.x, pos.y);
+          ctx.stroke();
+        };
+        const end = () => {
+          drawing = false;
+        };
+
+        canvas.onmousedown = start;
+        canvas.onmousemove = move;
+        window.addEventListener("mouseup", end);
+        canvas.ontouchstart = start;
+        canvas.ontouchmove = move;
+        canvas.ontouchend = end;
+      }
+
+      function clearSignaturePad(canvasId) {
+        if (viewingSubmissionId) return;
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function openFillFormModal(templateId = null) {
+        viewingSubmissionId = null;
+        currentFormDraftPhotoIds = [];
+        document.getElementById("btn-submit-maintenance-form").classList.remove("hidden");
+        document.getElementById("fill-form-photo-upload-label").classList.remove("hidden");
+        document.getElementById("btn-export-form-pdf").classList.add("hidden");
+        document.getElementById("btn-export-form-excel").classList.add("hidden");
+
+        populateFormTemplateDropdowns();
+        populateFolderDropdowns();
+
+        const sel = document.getElementById("fill-form-template-select");
+        if (templateId && sel) sel.value = templateId;
+        const chosenTmpl = state.templates.find((t) => t.id === sel.value) || state.templates[0];
+        if (chosenTmpl) {
+          document.getElementById("fill-form-system-select").value = chosenTmpl.system;
+        }
+        document.getElementById("fill-form-date").value = new Date().toISOString().slice(0, 10);
+        document.getElementById("fill-form-tech-name").value = state.currentUser ? state.currentUser.fullname : "";
+        document.getElementById("fill-form-operator-name").value = "";
+        document.getElementById("fill-form-supervisor-name").value = "";
+
+        ["sig-tech", "sig-operator", "sig-supervisor"].forEach((id) => {
+          initSignaturePad(id);
+          clearSignaturePad(id);
+        });
+
+        renderFillFormQuestions();
+        renderFillFormPhotosPreview();
+        document.getElementById("fill-form-modal").classList.remove("hidden");
+      }
+
+      function closeFillFormModal() {
+        document.getElementById("fill-form-modal").classList.add("hidden");
+      }
+
+      function renderFillFormQuestions(savedAnswers = null) {
+        const tmplId = document.getElementById("fill-form-template-select").value;
+        const tmpl = state.templates.find((t) => t.id === tmplId);
+        const container = document.getElementById("fill-form-questions-list");
+        if (!container) return;
+
+        if (!tmpl) {
+          container.innerHTML = `<div class="text-slate-400">Chưa có mẫu biểu mẫu nào.</div>`;
+          return;
+        }
+
+        container.innerHTML = (tmpl.questions || [])
+          .map((q, idx) => {
+            const existingVal = savedAnswers && savedAnswers[idx] ? savedAnswers[idx].answer : "";
+            const existingNote = savedAnswers && savedAnswers[idx] ? savedAnswers[idx].note || "" : "";
+            let inputHtml = "";
+            if (q.type === "text") {
+              inputHtml = `<input type="text" data-q-idx="${idx}" value="${escapeHtml(existingVal)}" ${
+                viewingSubmissionId ? "disabled" : ""
+              } placeholder="Nhập thông số đo / kết quả..." class="form-q-answer w-full p-2 border rounded-xl bg-white font-bold" />`;
+            } else {
+              const opts = q.options || ["YES", "NO", "N/A"];
+              inputHtml = `
+                <div class="flex flex-wrap gap-2">
+                  ${opts
+                    .map(
+                      (o) => `
+                    <label class="flex items-center gap-1.5 px-3 py-1.5 border rounded-xl bg-white cursor-pointer font-bold">
+                      <input type="radio" name="form_q_${idx}" value="${o}" ${existingVal === o ? "checked" : ""} ${
+                        viewingSubmissionId ? "disabled" : ""
+                      } />
+                      <span>${o}</span>
+                    </label>
+                  `
+                    )
+                    .join("")}
+                </div>
+              `;
+            }
+
+            return `
+              <div class="p-3.5 border rounded-2xl bg-slate-50 space-y-2">
+                <div class="font-extrabold text-slate-800">${idx + 1}. ${escapeHtml(q.question)}</div>
+                ${q.description ? `<div class="text-[11px] text-slate-500">${escapeHtml(q.description)}</div>` : ""}
+                ${inputHtml}
+                <input type="text" data-q-note="${idx}" value="${escapeHtml(existingNote)}" ${
+              viewingSubmissionId ? "disabled" : ""
+            } placeholder="Ghi chú hạng mục (nếu có)..." class="form-q-note w-full p-1.5 border rounded-lg bg-white text-[11px]" />
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      async function handleFormPhotoUpload(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        showCustomToast(`Đang tải ${fileList.length} ảnh vào phiếu bảo trì...`, "info");
+        for (const file of Array.from(fileList)) {
+          const pid = await uploadMediaToCloud(file, "form", "draft");
+          if (pid) currentFormDraftPhotoIds.push(pid);
+        }
+        renderFillFormPhotosPreview();
+        showCustomToast("Đã đính kèm ảnh vào phiếu!", "success");
+      }
+
+      async function renderFillFormPhotosPreview() {
+        const container = document.getElementById("fill-form-photos-preview");
+        if (!container) return;
+        container.innerHTML = "";
+        for (const pid of currentFormDraftPhotoIds) {
+          const url = await fetchMediaUrl(pid);
+          if (url) {
+            const div = document.createElement("div");
+            div.className = "relative border rounded-xl overflow-hidden aspect-video bg-slate-100";
+            div.innerHTML = `<img src="${url}" class="w-full h-full object-cover" />`;
+            container.appendChild(div);
+          }
+        }
+      }
+
+      async function submitMaintenanceForm() {
+        const tmplId = document.getElementById("fill-form-template-select").value;
+        const tmpl = state.templates.find((t) => t.id === tmplId);
+        const system = document.getElementById("fill-form-system-select").value;
+        const dateVal = document.getElementById("fill-form-date").value;
+        const techName = document.getElementById("fill-form-tech-name").value.trim();
+        const operatorName = document.getElementById("fill-form-operator-name").value.trim();
+        const supervisorName = document.getElementById("fill-form-supervisor-name").value.trim();
+
+        if (!tmpl || !dateVal) {
+          showCustomToast("Vui lòng chọn biểu mẫu và ngày thực hiện!", "error");
+          return;
+        }
+
+        const answers = (tmpl.questions || []).map((q, idx) => {
+          let ans = "";
+          if (q.type === "text") {
+            const inp = document.querySelector(`.form-q-answer[data-q-idx="${idx}"]`);
+            ans = inp ? inp.value.trim() : "";
+          } else {
+            const rad = document.querySelector(`input[name="form_q_${idx}"]:checked`);
+            ans = rad ? rad.value : "";
+          }
+          const noteInp = document.querySelector(`.form-q-note[data-q-note="${idx}"]`);
+          return {
+            question: q.question,
+            answer: ans,
+            note: noteInp ? noteInp.value.trim() : "",
+          };
+        });
+
+        const subId = "sub_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const submission = {
+          id: subId,
+          templateId: tmpl.id,
+          templateName: tmpl.name,
+          system: system,
+          dateSubmitted: dateVal,
+          techs: techName ? [techName] : [],
+          operatorName,
+          supervisorName,
+          answers,
+          photoIds: [...currentFormDraftPhotoIds],
+          sigTech: document.getElementById("sig-tech").toDataURL("image/png"),
+          sigOperator: document.getElementById("sig-operator").toDataURL("image/png"),
+          sigSupervisor: document.getElementById("sig-supervisor").toDataURL("image/png"),
+          submittedBy: state.currentUser ? state.currentUser.fullname : techName,
+          createdAt: Date.now(),
+        };
+
+        if (isCloudActive && db) {
+          await db.collection("form_submissions").doc(subId).set(submission);
+
+          // Send notification message to Admin if enabled
+          if (state.settings.notifyOnSubmit !== "off") {
+            const notifId = "notif_" + Date.now();
+            await db.collection("kpi_notifications").doc(notifId).set({
+              id: notifId,
+              message: `${submission.submittedBy} vừa nộp phiếu "${tmpl.name}" (${system})`,
+              timeStr: new Date().toLocaleString("vi-VN"),
+              read: false,
+              createdAt: Date.now(),
+            });
+          }
+        }
+
+        closeFillFormModal();
+        showCustomToast("Đã nộp phiếu bảo trì & đồng bộ Cloud thành công!", "success");
+      }
+
+      function renderSubmittedFormsList(monthFilter = "") {
+        const container = document.getElementById("submitted-forms-list");
+        if (!container) return;
+        const mVal = monthFilter || document.getElementById("filterFormSubmitOfMonth")?.value || "";
+        let list = state.formSubmissions.filter((s) => s.system === state.currentFolder);
+        if (mVal) {
+          list = list.filter((s) => (s.dateSubmitted || "").split("-")[1] === mVal);
+        }
+
+        if (list.length === 0) {
+          container.innerHTML = `<div class="col-span-full text-center text-slate-400 py-6 text-xs">Chưa có phiếu bảo trì nào trong thư mục "${state.currentFolder}".</div>`;
+          return;
+        }
+
+        container.innerHTML = list
+          .map(
+            (sub) => `
+          <div class="p-3.5 bg-slate-50 border rounded-2xl flex flex-col justify-between space-y-2">
+            <div>
+              <div class="font-extrabold text-slate-900 text-xs">${escapeHtml(sub.templateName || "Phiếu bảo trì")}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Ngày: <strong>${sub.dateSubmitted || "-"}</strong></div>
+              <div class="text-[10px] text-slate-500">Kỹ thuật: <strong>${(sub.techs || []).join(", ") || "-"}</strong></div>
+              <div class="text-[10px] text-blue-600 font-bold mt-0.5">${(sub.photoIds || []).length} ảnh đính kèm</div>
+            </div>
+            <div class="flex justify-end gap-1.5 pt-2 border-t">
+              <button onclick="viewSubmittedForm('${sub.id}')" class="px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-lg text-[10px] font-bold hover:bg-indigo-200">
+                <i class="fa-solid fa-eye mr-1"></i>Xem / In PDF & Excel
+              </button>
+            </div>
+          </div>
+        `
+          )
+          .join("");
+      }
+
+      async function viewSubmittedForm(subId) {
+        const sub = state.formSubmissions.find((s) => s.id === subId);
+        if (!sub) return;
+        viewingSubmissionId = subId;
+        currentFormDraftPhotoIds = sub.photoIds || [];
+
+        document.getElementById("btn-submit-maintenance-form").classList.add("hidden");
+        document.getElementById("fill-form-photo-upload-label").classList.add("hidden");
+        document.getElementById("btn-export-form-pdf").classList.remove("hidden");
+        document.getElementById("btn-export-form-excel").classList.remove("hidden");
+
+        populateFormTemplateDropdowns();
+        populateFolderDropdowns();
+
+        document.getElementById("fill-form-template-select").value = sub.templateId;
+        document.getElementById("fill-form-system-select").value = sub.system;
+        document.getElementById("fill-form-date").value = sub.dateSubmitted;
+        document.getElementById("fill-form-tech-name").value = (sub.techs || []).join(", ");
+        document.getElementById("fill-form-operator-name").value = sub.operatorName || "";
+        document.getElementById("fill-form-supervisor-name").value = sub.supervisorName || "";
+
+        renderFillFormQuestions(sub.answers);
+        await renderFillFormPhotosPreview();
+
+        // Draw saved signatures back to canvases
+        const loadSig = (canvasId, dataUrl) => {
+          const canvas = document.getElementById(canvasId);
+          if (!canvas || !dataUrl) return;
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const img = new Image();
+          img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          img.src = dataUrl;
+        };
+        loadSig("sig-tech", sub.sigTech);
+        loadSig("sig-operator", sub.sigOperator);
+        loadSig("sig-supervisor", sub.sigSupervisor);
+
+        document.getElementById("fill-form-modal").classList.remove("hidden");
+      }
+
+      function exportCurrentFormModalPDF() {
+        const element = document.getElementById("printable-form-area");
+        if (!element) return;
+        html2pdf()
+          .set({
+            margin: 10,
+            filename: `Phieu_Bao_Tri_${viewingSubmissionId || Date.now()}.pdf`,
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          })
+          .from(element)
+          .save();
+      }
+
+      function exportCurrentFormModalExcel() {
+        const sub = state.formSubmissions.find((s) => s.id === viewingSubmissionId);
+        if (!sub) return;
+        const rows = [
+          ["PHIẾU BẢO TRÌ HỆ THỐNG", sub.templateName],
+          ["Hệ thống", sub.system],
+          ["Ngày thực hiện", sub.dateSubmitted],
+          ["Kỹ thuật viên", (sub.techs || []).join(", ")],
+          ["Vận hành", sub.operatorName || ""],
+          ["Giám sát", sub.supervisorName || ""],
+          [],
+          ["STT", "Hạng mục kiểm tra", "Kết quả", "Ghi chú"],
+          ...(sub.answers || []).map((a, i) => [i + 1, a.question, a.answer, a.note]),
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "PhieuBaoTri");
+        XLSX.writeFile(wb, `Phieu_Bao_Tri_${sub.dateSubmitted || "Export"}.xlsx`);
+      }
+
+      /* =========================================================================
+       * 13. KPI DASHBOARD, GRADING (99-100% XUẤT SẮC, 95-98% GIỎI...) & CHARTS
+       * ========================================================================= */
+      let kpiCharts = { duty: null, tech: null, carp: null };
+
+      function getKpiClassification(scorePercent) {
+        if (scorePercent >= 99) return { label: "Xuất sắc", color: "bg-emerald-100 text-emerald-800" };
+        if (scorePercent >= 95) return { label: "Giỏi", color: "bg-blue-100 text-blue-800" };
+        if (scorePercent >= 90) return { label: "Khá", color: "bg-indigo-100 text-indigo-800" };
+        if (scorePercent >= 70) return { label: "Trung bình", color: "bg-amber-100 text-amber-800" };
+        return { label: "Cần cố gắng", color: "bg-rose-100 text-rose-800" };
+      }
+
+      function evaluateKPIStats() {
+        const monthFilter = document.getElementById("kpi-month-filter")?.value || "";
+        const stats = {};
+
+        state.members
+          .filter((m) => m.user !== "admin")
+          .forEach((m) => {
+            stats[m.fullname] = {
+              id: m.id,
+              fullname: m.fullname,
+              title: m.title || "Engineer",
+              assigned: 0,
+              completed: 0,
+              inProgress: 0,
+              redo: 0,
+              handover: 0,
+              scoreSum: 0,
+              formsCount: 0,
+              attitudeGrades: m.attitudeGrades || { supervisor: 5, attendance: 5, initiative: 5, feedback: 5 },
+            };
+          });
+
+        // Filter tasks by selected month if set
+        const monthTasks = monthFilter
+          ? state.tasks.filter((t) => (t.date || "").startsWith(monthFilter))
+          : state.tasks;
+
+        // Track per-shift stats for highlights
+        const shiftDoneCount = {}; // "Name|Date|Shift" -> count
+        const shiftHandoverCount = {};
+
+        monthTasks.forEach((task) => {
+          if (!Array.isArray(task.assignees)) return;
+          task.assignees.forEach((name) => {
+            if (!stats[name]) return;
+            stats[name].assigned++;
+            let pts = 0;
+            if (task.progress === "Xong") {
+              pts = 10;
+              stats[name].completed++;
+              const k = `${name} (${task.date} - ${task.shift})`;
+              shiftDoneCount[k] = (shiftDoneCount[k] || 0) + 1;
+            } else if (task.progress === "Đang làm") {
+              pts = 5;
+              stats[name].inProgress++;
+            } else if (task.progress === "Làm lại") {
+              pts = 2;
+              stats[name].redo++;
+            } else if (task.progress === "Bàn giao") {
+              pts = 0;
+              stats[name].handover++;
+              const k = `${name} (${task.date} - ${task.shift})`;
+              shiftHandoverCount[k] = (shiftHandoverCount[k] || 0) + 1;
+            }
+            stats[name].scoreSum += pts;
+          });
+        });
+
+        // Count submitted maintenance forms in month
+        const monthForms = monthFilter
+          ? state.formSubmissions.filter((f) => (f.dateSubmitted || "").startsWith(monthFilter))
+          : state.formSubmissions;
+
+        monthForms.forEach((f) => {
+          (f.techs || []).forEach((name) => {
+            if (stats[name]) stats[name].formsCount++;
+          });
+        });
+
+        const list = [];
+        for (const name in stats) {
+          const item = stats[name];
+          // Max points per task = 10 -> percentage = (scoreSum / (assigned * 10)) * 100
+          item.kpiPercent = item.assigned > 0 ? (item.scoreSum / (item.assigned * 10)) * 100 : 100;
+
+          // Attitude: 4 criteria (Supervisor, Attendance, Initiative, Feedback), scale 5 each -> avg / 5 * 100
+          const att = item.attitudeGrades;
+          item.attitudeAvg =
+            (parseFloat(att.supervisor || 5) +
+              parseFloat(att.attendance || 5) +
+              parseFloat(att.initiative || 5) +
+              parseFloat(att.feedback || 5)) /
+            4;
+          item.attitudePercent = (item.attitudeAvg / 5) * 100;
+
+          // Final KPI = 70% Task Volume + 30% Attitude
+          item.finalScore = item.kpiPercent * 0.7 + item.attitudePercent * 0.3;
+          item.classification = getKpiClassification(item.finalScore);
+          list.push(item);
+        }
+
+        return { list, shiftDoneCount, shiftHandoverCount };
+      }
+
+      async function updateMemberAttitude(memberId, field, value) {
+        const m = state.members.find((x) => x.id === memberId);
+        if (!m) return;
+        const clamped = Math.max(1, Math.min(5, parseFloat(value) || 5));
+        const newGrades = { ...(m.attitudeGrades || { supervisor: 5, attendance: 5, initiative: 5, feedback: 5 }), [field]: clamped };
+        if (isCloudActive && db) {
+          await db.collection("kpi_members").doc(memberId).update({ attitudeGrades: newGrades });
+        }
+      }
+
+      function renderKpiDashboard() {
+        const { list, shiftDoneCount, shiftHandoverCount } = evaluateKPIStats();
+        const dutyTable = document.getElementById("kpi-group-duty");
+        const techTable = document.getElementById("kpi-group-tech");
+        const carpTable = document.getElementById("kpi-group-carpenter");
+        if (!dutyTable || !techTable || !carpTable) return;
+
+        dutyTable.innerHTML = "";
+        techTable.innerHTML = "";
+        carpTable.innerHTML = "";
+
+        const isAdmin = state.currentUser?.role === "Admin";
+
+        list.forEach((item) => {
+          const target =
+            item.title === "Duty Engineer"
+              ? dutyTable
+              : item.title === "Carpenter"
+              ? carpTable
+              : techTable;
+
+          const tr = document.createElement("tr");
+          tr.className = "border-b hover:bg-slate-50 text-[11px]";
+          tr.innerHTML = `
+            <td class="p-2">
+              <div class="font-bold text-slate-800">${item.fullname}</div>
+              <div class="text-[9px] text-slate-400">${item.title} • Xong: ${item.completed}/${item.assigned}</div>
+            </td>
+            <td class="p-2 text-center font-extrabold text-blue-600">${item.kpiPercent.toFixed(1)}%</td>
+            <td class="p-2 text-center">
+              ${
+                isAdmin
+                  ? `<input type="number" step="0.1" min="1" max="5" value="${item.attitudeAvg.toFixed(1)}" onchange="updateMemberAttitude('${item.id}', 'supervisor', this.value)" class="w-12 text-center border rounded p-0.5 font-bold text-amber-700 bg-amber-50" title="Chấm điểm thái độ (1-5)" />`
+                  : `<span class="font-extrabold text-amber-600">${item.attitudeAvg.toFixed(1)}/5</span>`
+              }
+            </td>
+            <td class="p-2 text-center">
+              <div class="font-black text-slate-900">${item.finalScore.toFixed(1)}%</div>
+              <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${item.classification.color}">${item.classification.label}</span>
+            </td>
+          `;
+          target.appendChild(tr);
+        });
+
+        // Top Achievers Cards
+        const sorted = [...list].sort((a, b) => b.finalScore - a.finalScore);
+        const bestDuty = sorted.find((x) => x.title === "Duty Engineer");
+        const bestTech = sorted.find((x) => x.title === "Senior Engineer" || x.title === "Engineer");
+        const bestCarp = sorted.find((x) => x.title === "Carpenter");
+
+        document.getElementById("out-duty-name").innerText = bestDuty ? bestDuty.fullname : "-";
+        document.getElementById("out-duty-score").innerText = bestDuty
+          ? `${bestDuty.finalScore.toFixed(1)}% • ${bestDuty.classification.label}`
+          : "Chưa có dữ liệu";
+
+        document.getElementById("out-tech-name").innerText = bestTech ? bestTech.fullname : "-";
+        document.getElementById("out-tech-score").innerText = bestTech
+          ? `${bestTech.finalScore.toFixed(1)}% • ${bestTech.classification.label}`
+          : "Chưa có dữ liệu";
+
+        document.getElementById("out-carp-name").innerText = bestCarp ? bestCarp.fullname : "-";
+        document.getElementById("out-carp-score").innerText = bestCarp
+          ? `${bestCarp.finalScore.toFixed(1)}% • ${bestCarp.classification.label}`
+          : "Chưa có dữ liệu";
+
+        // 6 Highlights
+        const topShiftDone = Object.entries(shiftDoneCount).sort((a, b) => b[1] - a[1])[0];
+        document.getElementById("hl-most-done-shift").innerText = topShiftDone ? `${topShiftDone[0]} (${topShiftDone[1]} việc)` : "-";
+
+        const topForms = [...list].sort((a, b) => b.formsCount - a.formsCount)[0];
+        document.getElementById("hl-most-forms-month").innerText = topForms && topForms.formsCount > 0 ? `${topForms.fullname} (${topForms.formsCount} phiếu)` : "-";
+
+        const topDoneMonth = [...list].sort((a, b) => b.completed - a.completed)[0];
+        document.getElementById("hl-most-done-month").innerText = topDoneMonth && topDoneMonth.completed > 0 ? `${topDoneMonth.fullname} (${topDoneMonth.completed} việc)` : "-";
+
+        const topShiftHandover = Object.entries(shiftHandoverCount).sort((a, b) => b[1] - a[1])[0];
+        document.getElementById("hl-most-handover-shift").innerText = topShiftHandover ? `${topShiftHandover[0]} (${topShiftHandover[1]} việc)` : "-";
+
+        const topHandoverMonth = [...list].sort((a, b) => b.handover - a.handover)[0];
+        document.getElementById("hl-most-handover-month").innerText = topHandoverMonth && topHandoverMonth.handover > 0 ? `${topHandoverMonth.fullname} (${topHandoverMonth.handover} việc)` : "-";
+
+        const topAttitude = [...list].sort((a, b) => b.attitudeAvg - a.attitudeAvg)[0];
+        document.getElementById("hl-best-attitude").innerText = topAttitude ? `${topAttitude.fullname} (${topAttitude.attitudeAvg.toFixed(1)}/5 điểm)` : "-";
+
+        // Render Charts
+        renderRankingChart("kpiDutyChart", "duty", list.filter((x) => x.title === "Duty Engineer"), "#4f46e5");
+        renderRankingChart("kpiTechChart", "tech", list.filter((x) => x.title === "Senior Engineer" || x.title === "Engineer"), "#10b981");
+        renderRankingChart("kpiCarpenterChart", "carp", list.filter((x) => x.title === "Carpenter"), "#f43f5e");
+      }
+
+      function renderRankingChart(canvasId, key, items, color) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || typeof Chart === "undefined") return;
+        if (kpiCharts[key]) kpiCharts[key].destroy();
+
+        kpiCharts[key] = new Chart(canvas, {
+          type: "bar",
+          data: {
+            labels: items.map((i) => i.fullname),
+            datasets: [
+              {
+                label: "Điểm KPI (%)",
+                data: items.map((i) => Number(i.finalScore.toFixed(1))),
+                backgroundColor: color,
+                borderRadius: 8,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, max: 100 } },
+            plugins: { legend: { display: false } },
+          },
+        });
+      }
+
+      /* =========================================================================
+       * 14. EXCEL & PDF EXPORTS
+       * ========================================================================= */
+      function exportMonthlyReport() {
+        const tasks = state.tasks.filter((t) => t.weekNum === activeWeekFilterVal && !t.hidden);
+        const rows = [
+          ["BẢNG PHÂN CÔNG CÔNG VIỆC", activeWeekFilterVal],
+          [],
+          ["Ngày", "Ca", "Nhóm", "Khu vực", "Nội dung công việc", "Người thực hiện", "Tiến độ KPI", "Ghi chú"],
+          ...tasks.map((t) => [
+            t.date,
+            t.shift,
+            t.group,
+            t.area,
+            t.content,
+            (t.assignees || []).join(", "),
+            t.progress,
+            t.note,
+          ]),
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "WeeklyPlan");
+        XLSX.writeFile(wb, `Phan_Cong_Viec_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      }
+
+      function exportBacklogsReport() {
+        const rows = [
+          ["DANH SÁCH CÔNG VIỆC TỒN ĐỌNG / BÀN GIAO", new Date().toLocaleDateString("vi-VN")],
+          [],
+          ["Ngày", "Nhóm", "Khu vực", "Nội dung", "Người thực hiện cũ", "Trạng thái", "Ghi chú"],
+          ...state.backlogs.map((b) => [
+            b.date,
+            b.group,
+            b.area,
+            b.content,
+            (b.oldAssignees || []).join(", "),
+            b.oldProgress,
+            b.note,
+          ]),
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "TonDong");
+        XLSX.writeFile(wb, `Ton_Dong_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      }
+
+      function downloadKpiSheetSum() {
+        const { list } = evaluateKPIStats();
+        const sorted = [...list].sort((a, b) => b.finalScore - a.finalScore);
+        const rows = [
+          ["BẢNG TỔNG HỢP XẾP HẠNG KPI KỸ THUẬT"],
+          [],
+          ["Hạng", "Họ & Tên", "Chức danh", "Tổng việc", "Hoàn thành", "Đang làm", "Làm lại", "Bàn giao", "KPI CV (70%)", "Thái độ (30%)", "Tổng KPI (%)", "Xếp loại"],
+          ...sorted.map((item, idx) => [
+            idx + 1,
+            item.fullname,
+            item.title,
+            item.assigned,
+            item.completed,
+            item.inProgress,
+            item.redo,
+            item.handover,
+            item.kpiPercent.toFixed(1) + "%",
+            item.attitudeAvg.toFixed(1) + "/5",
+            item.finalScore.toFixed(1) + "%",
+            item.classification.label,
+          ]),
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "TongHopKPI");
+        XLSX.writeFile(wb, `KPI_Tong_Hop_${new Date().toISOString().slice(0, 7)}.xlsx`);
+      }
+
+      function downloadKpiSheetIndividual() {
+        const wb = XLSX.utils.book_new();
+        state.members
+          .filter((m) => m.user !== "admin")
+          .forEach((m) => {
+            const myTasks = state.tasks.filter((t) => (t.assignees || []).includes(m.fullname));
+            const rows = [
+              ["CHI TIẾT CÔNG VIỆC CÁ NHÂN", m.fullname, m.title],
+              [],
+              ["Ngày", "Ca", "Khu vực", "Nội dung công việc", "Trạng thái KPI", "Ghi chú"],
+              ...myTasks.map((t) => [t.date, t.shift, t.area, t.content, t.progress, t.note]),
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            XLSX.utils.book_append_sheet(wb, ws, m.fullname.slice(0, 28));
+          });
+        XLSX.writeFile(wb, `KPI_Chi_Tiet_Ca_Nhan_${new Date().toISOString().slice(0, 7)}.xlsx`);
+      }
+
+      function exportAdvancedSummaryExcel() {
+        downloadKpiSheetSum();
+      }
+
+      function exportKpiDashboardPDF() {
+        const el = document.getElementById("kpi-printable-wrapper");
+        if (!el) return;
+        html2pdf()
+          .set({
+            margin: 8,
+            filename: `Dashboard_KPI_${new Date().toISOString().slice(0, 7)}.pdf`,
+            html2canvas: { scale: 1.5 },
+            jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+          })
+          .from(el)
+          .save();
+      }
+
+      /* =========================================================================
+       * 15. NAVIGATION, UTILS & INITIALIZATION
+       * ========================================================================= */
+      function switchTab(tabId) {
+        sessionStorage.setItem("activeTab", tabId);
+        ["weekly-plan", "backlogs", "maintenance-forms", "kpi-dashboard", "admin-config"].forEach((v) => {
+          const el = document.getElementById(`view-${v}`);
+          const btn = document.getElementById(`tab-btn-${v}`);
+          if (el) el.classList.add("hidden");
+          if (btn) btn.classList.remove("tab-active", "bg-white", "shadow-sm", "text-slate-900");
+        });
+
+        const activeView = document.getElementById(`view-${tabId}`);
+        const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+        if (activeView) activeView.classList.remove("hidden");
+        if (activeBtn) activeBtn.classList.add("tab-active", "bg-white", "shadow-sm", "text-slate-900");
+
+        closeMenu();
+        if (tabId === "weekly-plan") renderWeeklyPlanTable();
+        if (tabId === "backlogs") renderBacklogsTable();
+        if (tabId === "maintenance-forms") {
+          renderFolderTree();
+          renderTemplatesLibrary();
+          renderSubmittedFormsList();
+        }
+        if (tabId === "kpi-dashboard") renderKpiDashboard();
+        if (tabId === "admin-config") {
+          renderMembersTable();
+          updateStorageStatsUI();
+        }
+      }
+
+      function toggleMenu() {
+        document.getElementById("app-nav").classList.toggle("-translate-x-full");
+        const ov = document.getElementById("menu-overlay");
+        ov.classList.toggle("opacity-0");
+        ov.classList.toggle("invisible");
+      }
+
+      function closeMenu() {
+        document.getElementById("app-nav").classList.add("-translate-x-full");
+        const ov = document.getElementById("menu-overlay");
+        ov.classList.add("opacity-0", "invisible");
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function refreshAllViews() {
+        renderWeeklyPlanTable();
+        renderBacklogsTable();
+        renderFolderTree();
+        renderTemplatesLibrary();
+        renderSubmittedFormsList();
+        renderKpiDashboard();
+        renderMembersTable();
+      }
+
+      window.onload = function () {
+        const monthInput = document.getElementById("kpi-month-filter");
+        if (monthInput) monthInput.value = new Date().toISOString().slice(0, 7);
+        addNewQuestionInput();
+        initFirebase();
+      };
+    </script>
+  </body>
+</html>
